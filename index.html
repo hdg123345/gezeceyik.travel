@@ -1628,6 +1628,15 @@ body.th-noanim #thailand-route-svg { display: none; }
       position: relative;
       z-index: 10;
     }
+    /* TEMPORARY (2026-09-20): a tour card taken off the page but kept in
+       the markup with all its data. Remove the class to bring it back. */
+    .landing-preview.tour-card.tour-card--offline { display: none !important; }
+    /* ...and while only one card is on, the pinned panel's grid stops
+       stretching it to the panel's full height (its rows are 1fr). */
+    #thailand-zoom-viewport > #landing .tour-cards-grid:not(:has(> .tour-card:not(.tour-card--offline) ~ .tour-card:not(.tour-card--offline))) {
+      grid-auto-rows: max-content;
+      align-content: start;
+    }
     .landing-preview.tour-card::before {
       content: "";
       position: absolute;
@@ -5773,6 +5782,9 @@ html.gz-phone .tour-cards-grid .tour-card--sold-out .landing-preview__hint.tour-
    view .is-active; every other card is blurred and faded, so the next card
    peeks in as a soft tease and comes clear as it arrives. The row's right
    edge fades under a mask. */
+/* A single card on the page (the others offline) takes the full width and
+   is never the "next" card, so it stays clear. */
+html.gz-phone .tour-cards-grid.is-solo .landing-preview.tour-card { flex-basis: 100%; filter: none; opacity: 1; }
 html.gz-phone .m-row { position: relative; }
 html.gz-phone .m-row .tour-cards-grid {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), rgba(0, 0, 0, 0.42) 100%);
@@ -6070,10 +6082,16 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       <h2 data-tr="Yaklaşan turlar" data-en="Upcoming tours">Yaklaşan turlar</h2>
       <p class="subtitle" data-tr="Detaylar, program ve rezervasyon için karta tıklayın." data-en="Click the card for details, schedule, and booking.">Detaylar, program ve rezervasyon için karta tıklayın.</p>
     </div>
+    <!-- TEMPORARY (2026-09-20): only the Thailand card is on; the other three
+         carry tour-card--offline (display: none) and keep every attribute,
+         text and handler. To bring one back, remove that class. The comfort
+         card's date badge and date line are commented out below for the
+         same reason; its tier reads "ÇOK YAKINDA" and its availability line
+         is blanked in getAvailabilityCardLabel(). -->
     <div class="tour-cards-grid">
       <button
         type="button"
-        class="landing-preview tour-card tour-card--backpacking"
+        class="landing-preview tour-card tour-card--backpacking tour-card--offline"
         id="open-tour-backpacking"
         data-tour="backpacking"
         aria-expanded="false"
@@ -6106,11 +6124,17 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       >
         <div class="landing-preview__media comfort-media" role="img" data-tr-aria-label="Komfor tur kartı — Phuket plajı" data-en-aria-label="Comfort tour card — Phuket beach" aria-label="Komfor tur kartı — Phuket plajı"></div>
         <div class="landing-preview__body">
+          <!-- TEMPORARY: dates off while the tour is "çok yakında"
           <div class="landing-preview__badge" data-tr="02 – 11 Aralık" data-en="02 – 11 December">02 – 11 Aralık</div>
-          <p class="landing-preview__tier" data-tr="Komfor" data-en="Comfort">Komfor</p>
-          <h3 class="landing-preview__title" data-tr="Phuket &amp; Bangkok" data-en="Phuket &amp; Bangkok">Phuket &amp; Bangkok</h3>
+          -->
+          <!-- TEMPORARY: was data-tr="Komfor" data-en="Comfort" -->
+          <p class="landing-preview__tier" data-tr="ÇOK YAKINDA" data-en="COMING SOON">ÇOK YAKINDA</p>
+          <!-- TEMPORARY: was data-tr="Phuket &amp; Bangkok" data-en="Phuket &amp; Bangkok" -->
+          <h3 class="landing-preview__title" data-tr="THAILAND" data-en="THAILAND">THAILAND</h3>
           <div class="landing-preview__meta">
+            <!-- TEMPORARY: dates off while the tour is "çok yakında"
             <span class="landing-preview__meta-line" data-tr="02 – 11 Aralık 2026" data-en="02 – 11 December 2026">02 – 11 Aralık 2026</span>
+            -->
             <span class="landing-preview__meta-line" data-tr="9 gece 10 gün" data-en="9 nights 10 days">9 gece 10 gün</span>
             <span class="landing-preview__meta-line" data-tr="4★ otel" data-en="4★ hotels">4★ otel</span>
           </div>
@@ -6123,7 +6147,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
 
       <button
         type="button"
-        class="landing-preview tour-card tour-card--festival tour-card--sold-out"
+        class="landing-preview tour-card tour-card--festival tour-card--sold-out tour-card--offline"
         id="open-tomorrowland-detail"
         data-tour="tomorrowland"
         disabled
@@ -6150,7 +6174,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
 
       <button
         type="button"
-        class="landing-preview tour-card tour-card--private"
+        class="landing-preview tour-card tour-card--private tour-card--offline"
         id="open-tour-private"
         data-tour="private"
         aria-expanded="false"
@@ -6765,7 +6789,8 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       { key: "phuket", lonlat: [98.39, 7.88], n: "01",
         name: { tr: "Phuket", en: "Phuket" },
         region: { tr: "Ada · Andaman Denizi", en: "Island · Andaman Sea" },
-        meta: { tr: "Andaman kıyısı · 5 gece", en: "Andaman coast · 5 nights" },
+        // TEMPORARY (2026-09-20): night count off; was "Andaman kıyısı · 5 gece" / "Andaman coast · 5 nights"
+        meta: { tr: "Andaman kıyısı", en: "Andaman coast" },
         detail: [
           { tr: "2 – 7 Aralık 2026", en: "2 – 7 December 2026" },
           { tr: "Thanthip Beach Resort Patong · 4★", en: "Thanthip Beach Resort Patong · 4★" },
@@ -6781,7 +6806,8 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       { key: "bangkok", lonlat: [100.50, 13.75], n: "02",
         name: { tr: "Bangkok", en: "Bangkok" },
         region: { tr: "Başkent · Chao Phraya", en: "Capital · Chao Phraya" },
-        meta: { tr: "Chao Phraya · 4 gece", en: "Chao Phraya · 4 nights" },
+        // TEMPORARY (2026-09-20): night count off; was "Chao Phraya · 4 gece" / "Chao Phraya · 4 nights"
+        meta: { tr: "Chao Phraya", en: "Chao Phraya" },
         detail: [
           { tr: "7 – 11 Aralık 2026", en: "7 – 11 December 2026" },
           { tr: "Solitaire Bangkok Sukhumvit 11 · 4★", en: "Solitaire Bangkok Sukhumvit 11 · 4★" },
@@ -10444,8 +10470,8 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       // The row gets a wrapper, an arrow at its right edge and an observer
       // that keeps the card in view clear and the others blurred.
       if (document.documentElement.classList.contains("gz-phone")) {
-        const cards = Array.prototype.slice.call(grid.children);
-        if (cards.length < 2) return;
+        const cards = Array.prototype.slice.call(grid.children).filter(function (c) { return c.offsetParent !== null; });
+        if (cards.length < 2) { grid.classList.add("is-solo"); return; }
         const row = document.createElement("div");
         row.className = "m-row";
         grid.parentNode.insertBefore(row, grid);
@@ -15416,6 +15442,10 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       if (a.comingSoon) {
         return lang === "en" ? "Coming soon" : "Yakında";
       }
+      // TEMPORARY (2026-09-20): the comfort card says ÇOK YAKINDA in its
+      // tier line and carries no dates; no capacity line under it. Delete
+      // this line to restore "Sınırlı kontenjan".
+      if (tourKey === "phuket") return "";
       // Backpacking and Comfort always read as limited-capacity — never a
       // specific booked/capacity count, and never a hard "sold out" label,
       // regardless of actual availability numbers.
