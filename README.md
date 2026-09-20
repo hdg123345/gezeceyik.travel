@@ -114,14 +114,13 @@ Top to bottom, the `<script>` blocks are:
 
 ### Two pages, decided before the first paint
 
-**Temporary state (2026-09-20):** only the comfort tour card is on. The
-other three carry `tour-card--offline` (`display: none`, everything else
-intact — remove the class to bring one back); the comfort card's date badge
-and date line are commented out in the markup, its tier reads
-"ÇOK YAKINDA", its title "THAILAND", and `getAvailabilityCardLabel()`
-returns "" for it (one marked line). The city cards' night counts are off in
-`DESTS` (the old strings are in comments beside them). Every `TEMPORARY`
-comment in `index.html` marks one of these.
+**Temporary state (2026-09-20):** the four tour cards carry no dates. Each
+date badge reads "ÇOK YAKINDA" and keeps its real text in `data-date-tr` /
+`data-date-en`; each date meta line is commented out in place; the city
+cards' night counts are off in `DESTS` (old strings in comments beside
+them). Nothing else about the cards changed. Every `TEMPORARY` comment in
+`index.html` marks one of these; to restore, put the badge texts back from
+the data attributes and uncomment the lines.
 
 The bootstrap script at the top of `<body>` picks the device tier:
 
