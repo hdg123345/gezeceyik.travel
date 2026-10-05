@@ -6,3 +6,6 @@ README.md
 .claude
 test-email.js
 nav-debug.js
+tools
+.bmng-cache
+.ne-cache

@@ -183,6 +183,17 @@
     }
 
     /* Physical world map — terrain tones (homepage only; hidden on tour view) */
+    /* ===== MAP STYLE =======================================================
+       Two looks, one map. `html.map-illustrated` (the default, and what the
+       site was built with until 21 July 2026) draws the countries as flat
+       stylized land on a painted sea -- vector, so it is crisp at every zoom
+       the camera reaches. Without that class the same paths go transparent
+       and the satellite terrain canvas shows through instead.
+       Everything else -- the projection, the camera, the landmark icons, the
+       city labels, the route, the dioramas -- is shared: only the fill of the
+       land and the colour of the sea change.
+       The palette is the original one (assets/css/main.css at 5d35a48).
+       ===================================================================== */
     #world-map-bg {
       /* Rendered with a 15% bleed beyond the viewport on every side (see
          BLEED in the map script) so the camera can shrink it a little between
@@ -198,6 +209,35 @@
       opacity: 1;
       pointer-events: none;
     }
+    /* The painted sea: the original three-stop gradient, with the warm and
+       cool pools and the edge fall-off it carried. */
+    /* Deeper than the original three stops: the land palette above is much
+       lighter and more varied than the single green it replaced, and the pale
+       sea left no separation at the coast. Same hue family, more value. */
+    html.map-illustrated #world-map-bg {
+      background: linear-gradient(180deg, #7ba2ac 0%, #5f8794 50%, #446d7d 100%);
+    }
+    html.map-illustrated #world-map-bg::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 22% 28%, rgba(255, 240, 210, 0.18) 0%, transparent 55%),
+        radial-gradient(ellipse at 78% 70%, rgba(80, 130, 155, 0.16) 0%, transparent 60%),
+        radial-gradient(ellipse at 50% 50%, rgba(255, 220, 170, 0.06) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    html.map-illustrated #world-map-bg::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at center, transparent 0%, transparent 52%, rgba(30, 55, 70, 0.22) 100%);
+      pointer-events: none;
+      z-index: 1;
+    }
+    /* No satellite canvas in this mode: the land IS the vector. */
+    html.map-illustrated #world-map-terrain { display: none; }
 
     #world-map-bg::before {
       content: "";
@@ -324,6 +364,232 @@
       pointer-events: none;
     }
 
+    /* Flat stylized land, in the original earth tones: one base green with
+       five tints dealt round the countries so neighbours differ, and a soft
+       olive coast. Vector, so a coastline is exactly as crisp at zoom 27 as
+       at zoom 1 -- which is the point of this style. */
+    /* ---- geographic detail -------------------------------------------------
+       Provinces, major rivers and lakes and the larger cities of whichever
+       country the camera is flying to (real Natural Earth geometry; see
+       tools/make-country-detail.mjs). Each layer fades in at its own depth,
+       keyed off --geo, which the cinematic publishes as 0..1 for the country
+       view -- so a country flown to zoom 8 and one flown to 27 reveal their
+       detail at the same point of the journey, with no per-country numbers.
+       Nothing here is drawn at the world view. The same muted palette: ink
+       province lines, a dusty blue for water, the existing label type. */
+    .geo-detail { pointer-events: none; }
+    html:not(.map-illustrated) .geo-detail { display: none; }
+    /* Filled, not outlined, in the destination country's own tint: the
+       seams between the filled provinces ARE the province boundaries, and
+       anything that falls outside the country is clipped away by its own
+       outline. The silhouette is NOT drawn here -- it belongs to the country
+       path, which the detail file upgrades to the same geometry this layer
+       is clipped to. */
+    .geo-provinces path {
+      fill: #e8c5a0;
+      stroke: none;
+      opacity: clamp(0, (var(--geo, 0) - 0.3) * 3.2, 1);
+    }
+    /* The seam, on its own layer so the water can be masked out of it without
+       taking the fill with it. Same hue and width it always had. */
+    .geo-province-seams path {
+      fill: none;
+      stroke: rgba(120, 97, 66, 0.45);
+      stroke-width: 0.4;
+      vector-effect: non-scaling-stroke;
+      opacity: clamp(0, (var(--geo, 0) - 0.3) * 3.2, 1);
+    }
+    html.map-illustrated body.th-deep .geo-provinces path { fill: #ecd0ae; }
+    .geo-rivers path {
+      fill: none;
+      stroke: #6f93a3;
+      stroke-width: 0.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+      opacity: clamp(0, (var(--geo, 0) - 0.42) * 3, 0.85);
+    }
+    /* Inland water, at the tier the surrounding land is drawn at. The map
+       draws country polygons, so before this layer existed "water" was simply
+       wherever no country was: every lake on earth was land, and the only
+       inland water anywhere was inside a destination's own detail file. The
+       same square kilometre was land at the world view and water at the
+       close-up -- a classification changing with zoom rather than a level of
+       detail. Classification is Natural Earth's (`kind` carries its
+       featureclass), never inferred from shape or colour. */
+    .geo-water path {
+      fill: #7fa3b2;
+      stroke: #5d8595;
+      stroke-width: 0.5;
+      vector-effect: non-scaling-stroke;
+      opacity: 0.9;
+    }
+    html:not(.map-illustrated) .geo-water { display: none; }
+    .geo-water { pointer-events: none; }
+    /* First-order administrative boundaries, everywhere. Natural Earth's own
+       admin-1 LINES, so these cannot leave their country or alter its shape.
+       Subordinate to the national border by construction: the same hue, half
+       the alpha, two thirds the width. Invisible at the world view and in by
+       the time a country fills the frame -- keyed off --mag, the camera's
+       magnification, so no country is named anywhere. Inside a destination
+       the detail layer's opaque province fill covers these, which is what
+       stops two sets of seams a kilometre apart. */
+    /* --mag changes every frame, and a custom property invalidates style for
+       every element whose rules read it. These two are set on the GROUP:
+       stroke-width is inherited in SVG and group opacity applies to the whole
+       group, so one element reads the variable instead of the 1231 buckets
+       inside it. Driving them per path measured p95 20ms -> 36ms. */
+    .geo-admin1 {
+      pointer-events: none;
+      stroke-width: clamp(0.35px, calc(0.35px + (var(--mag, 1) - 1) * 0.024px), 1.05px);
+      opacity: clamp(0, (var(--mag, 1) - 2.5) / 4.5, 1);
+    }
+    html:not(.map-illustrated) .geo-admin1 { display: none; }
+    /* The world's rivers, from Natural Earth, gated by its own scalerank --
+       the dataset's judgement of how important a river is, not a guess from
+       how long it looks on screen. The great rivers arrive first, the lesser
+       ones as the camera keeps closing in, so the regional view reads without
+       the close-up turning into a drainage diagram. Same water colour as the
+       lakes; the destination's own 1:10m rivers draw over these. */
+    .geo-waterways {
+      pointer-events: none;
+      fill: none;
+      stroke: #6f93a3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: clamp(0.3px, calc(0.3px + (var(--mag, 1) - 1) * 0.02px), 0.9px);
+      opacity: clamp(0, (var(--mag, 1) - 1.8) / 3, 0.85);
+    }
+    html:not(.map-illustrated) .geo-waterways { display: none; }
+    .geo-waterways path { fill: none; }
+    .geo-waterways path[data-rank="4"], .geo-waterways path[data-rank="5"] { opacity: clamp(0, (var(--mag, 1) - 4) / 4, 1); }
+    .geo-waterways path[data-rank="6"], .geo-waterways path[data-rank="7"] { opacity: clamp(0, (var(--mag, 1) - 9) / 6, 1); }
+    .geo-admin1 path {
+      fill: none;
+      /* Outside the destination the whole map sits under the spotlight wash at
+         0.66, which is where these lines have to read -- inside it they are
+         covered by the detail layer's province fill anyway. So the alpha is
+         set for the dimmed case: the same hue as the national border, darker
+         and nearly opaque, still thinner than it. */
+      stroke: rgba(88, 106, 80, 0.9);
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    /* The destination's own 1:10m lakes. Same water, finest tier -- they sit
+       inside the detail layer because the province fill above the global
+       layer is opaque, and they arrive with the provinces (0.30, not 0.34) so
+       the water is never briefly painted over as the camera closes in. */
+    .geo-lakes path {
+      fill: #7fa3b2;
+      stroke: #5d8595;
+      stroke-width: 0.5;
+      vector-effect: non-scaling-stroke;
+      opacity: clamp(0, (var(--geo, 0) - 0.3) * 3.2, 0.9);
+    }
+    /* ?debug=geo -- development only, never set in production. Paints every
+       geometry by what the DATA says it is, so a misclassified feature is
+       obvious instead of plausible. */
+    html.debug-geo #world-map path.country { fill: #d8d2b4 !important; stroke: #b03a2e !important; stroke-width: 0.6 !important; opacity: 1 !important; filter: none !important; }
+    html.debug-geo #world-map path.country.is-destination { fill: #efe6bd !important; stroke: #7d241a !important; }
+    html.debug-geo .geo-water path, html.debug-geo .geo-lakes path { fill: #1f6f9c !important; stroke: #0d3f5c !important; opacity: 1 !important; }
+    html.debug-geo .geo-provinces path, html.debug-geo .geo-province-seams path { fill: none !important; stroke: #c98b1a !important; opacity: 1 !important; }
+    html.debug-geo .geo-rivers path { stroke: #16a3c4 !important; stroke-width: 1.4 !important; opacity: 1 !important; }
+    html.debug-geo #world-map-bg { background: #0b2a3a !important; }
+    html.debug-geo .vf-crt, html.debug-geo .vf-grade, html.debug-geo .vf-tone,
+    html.debug-geo .vf-haze, html.debug-geo .vf-halo, html.debug-geo .vf-roll,
+    html.debug-geo .vf-lens, html.debug-geo .crt-frame { display: none !important; }
+    .geo-cities circle {
+      fill: #3d4f42;
+      stroke: rgba(246, 241, 226, 0.9);
+      stroke-width: 0.6;
+      vector-effect: non-scaling-stroke;
+      opacity: clamp(0, (var(--geo, 0) - 0.62) * 4, 1);
+    }
+    /* Readability, not redesign: same face, size, weight, tracking and
+       placement. What changed is the ink (darker against the sand fills), a
+       wider and more opaque halo so the letters hold over any country colour
+       or a coastline running under them, and the fade reaching full instead
+       of stopping at 0.95 -- the CRT's blur and grade take a few points off
+       everything, and these were starting from under one. */
+    .geo-cities text {
+      fill: #1b2614;
+      font-family: var(--font-body);
+      font-size: 6px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      paint-order: stroke fill;
+      stroke: rgb(250, 247, 238);
+      stroke-width: 2.8px;
+      stroke-linejoin: round;
+      opacity: clamp(0, (var(--geo, 0) - 0.6) * 4, 1);
+    }
+
+    /* Twelve muted atlas tones, dealt by the adjacency colouring in the map
+       script (data-tint), so no country touches one of its own colour. They
+       run sage -> olive -> sand -> ochre -> clay -> teal and back: one family,
+       enough separation between any two that a border reads without a heavy
+       outline. The old nth-child tints were all within a few points of the
+       same green, which is why neighbours looked identical. */
+    html.map-illustrated #world-map path.country {
+      fill: #a8bd8e;
+      stroke: #6f8a68;
+      /* Every country strokes its own polygon, so a shared border is drawn by
+         both sides and no separate border layer is needed. Scaling this weight
+         with --mag was tried and taken out again: a custom property that
+         changes every frame invalidates style for all 177 paths that read it,
+         measured at p95 20ms -> 28ms, and it did not make Europe read -- the
+         admin-1 layer is what does that. --mag now reaches one element only,
+         the .geo-admin1 group. */
+      stroke-width: 0.6;
+      opacity: 1;
+    }
+    html.map-illustrated #world-map path.country[data-tint="0"]  { fill: #a3ba8b; }  /* sage */
+    html.map-illustrated #world-map path.country[data-tint="1"]  { fill: #cbc089; }  /* soft mustard */
+    html.map-illustrated #world-map path.country[data-tint="2"]  { fill: #8fae87; }  /* dusty green */
+    html.map-illustrated #world-map path.country[data-tint="3"]  { fill: #d9bd92; }  /* warm sand */
+    html.map-illustrated #world-map path.country[data-tint="4"]  { fill: #7f9e84; }  /* desaturated blue-green */
+    html.map-illustrated #world-map path.country[data-tint="5"]  { fill: #c9a887; }  /* dusty peach */
+    html.map-illustrated #world-map path.country[data-tint="6"]  { fill: #b4c193; }  /* pale olive */
+    html.map-illustrated #world-map path.country[data-tint="7"]  { fill: #c08f72; }  /* pale terracotta */
+    html.map-illustrated #world-map path.country[data-tint="8"]  { fill: #94a87f; }  /* olive */
+    html.map-illustrated #world-map path.country[data-tint="9"]  { fill: #ddcea8; }  /* warm beige */
+    /* Was a muted teal (#7d9d95) -- the one land tint whose hue sat next to the
+       SEA's (#5f8794), so whichever country drew it read as water rather than
+       land. India is the one that showed it: a subcontinent-sized cool blue
+       among Pakistan's pale olive, Nepal's mustard, Bangladesh's sand and
+       China's sage. Replaced with the muted saffron the palette was missing,
+       which keeps the twelve distinct and puts every land tone in the same
+       warm atlas band. Nothing names a country; the adjacency colouring is
+       unchanged. */
+    html.map-illustrated #world-map path.country[data-tint="10"] { fill: #c4a46b; }  /* muted saffron */
+    html.map-illustrated #world-map path.country[data-tint="11"] { fill: #bd9f79; }  /* muted clay */
+    html.map-illustrated #world-map path.country.is-hovered {
+      fill: #98b388;
+      stroke: #4a7a5f;
+      stroke-width: 1.4;
+      filter: drop-shadow(0 0 6px rgba(74, 122, 95, 0.28));
+      opacity: 1;
+    }
+    /* The destination country, in the original warm sand. */
+    html.map-illustrated #world-map path.country.is-destination {
+      fill: #e8c5a0;
+      stroke: #d4a574;
+      stroke-width: 1;
+      opacity: 1;
+    }
+    html.map-illustrated #world-map path.country.is-destination.is-hovered {
+      fill: #f0d4b0;
+      stroke: #c77847;
+      stroke-width: 1.5;
+      filter: drop-shadow(0 0 10px rgba(199, 120, 71, 0.45));
+    }
+    /* Close range: the paper fill would swamp the stops, so the destination
+       country keeps its land but drops the pulse and lightens a shade. */
+    html.map-illustrated body.th-deep #world-map path.country.is-destination {
+      fill: #ecd0ae;
+      stroke: rgba(140, 110, 78, 0.85);
+    }
     #world-map path.country {
       fill: rgba(0, 0, 0, 0);
       stroke: none;
@@ -336,6 +602,7 @@
       pointer-events: none;
     }
 
+    html.gz-cinematic #world-map path.country { cursor: pointer; }
     #world-map path.country.is-hovered {
       fill: rgba(255, 255, 255, 0.1);
       stroke: rgba(20, 58, 48, 0.72);
@@ -349,7 +616,7 @@
    body.th-deep further down). This gold treatment now only serves the
    no-cinematic layouts: phones and reduced-motion. */
 @media (min-width: 760px) {
-  body.th-noanim #world-map path.country[data-country-id="764"] {
+  body.th-noanim #world-map path.country.is-destination {
     fill: rgba(240, 206, 142, 0.15);
     stroke: #e0a165;
     stroke-width: 2;
@@ -370,7 +637,7 @@
   }
 }
 
-#world-map path.country[data-country-id="764"].is-hovered {
+#world-map path.country.is-destination.is-hovered {
   fill: rgba(255, 220, 140, 0.32);
   stroke: #e87840;
   stroke-width: 1.45;
@@ -434,18 +701,25 @@ body.tour-detail-page #thailand-route-svg { display: none !important; }
    and returns only once the reader is back on the world view. It defaults to
    invisible, which means the layouts that never run the cinematic (phones,
    reduced motion, the tour pages) never show it. */
+/* Centred, not tucked into the corner. It is the one instruction the opening
+   view gives, and in the bottom-left it read as a footnote. Horizontally
+   centred and sat in the lower third, which on this composition is open ocean
+   below Africa and the Atlantic -- clear of the landmasses the reader is being
+   asked to click, and clear of the tube's curved corners. */
 #scroll-cue {
   position: fixed;
-  left: clamp(20px, 3.4vw, 54px);
-  /* 44px above where it used to sit: clear of the tube's corner */
-  bottom: calc(clamp(22px, 4vh, 44px) + 44px);
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: clamp(92px, 16vh, 164px);
   z-index: 2;
   display: flex;
   flex-direction: row;
   align-items: center;
+  justify-content: center;
   gap: 14px;
   opacity: 0;
   pointer-events: none;
+  text-align: center;
 }
 /* the mouse: an outline only, no fill and no heavy border */
 .scroll-cue__mouse {
@@ -479,6 +753,31 @@ body.tour-detail-page #thailand-route-svg { display: none !important; }
   color: rgba(246, 238, 218, 0.88);
   text-shadow: 0 1px 10px rgba(3, 16, 24, 0.7);
 }
+/* The map is the navigation now, so the cue says so -- and it is the only
+   instruction the opening view gives, so it is set a size up from a footnote
+   and carries a little more ink. Still the same face, tracking and voice as
+   the rest of the editorial type. Only at the world view: once the camera is
+   inside a country there is nothing left to click. */
+.scroll-cue__pick {
+  /* The same orange as the booking CTA -- one token, so the two things the
+     reader is meant to act on are the same colour. It is the only instruction
+     the opening view gives and it was being missed, so it is set about a third
+     larger and a weight heavier. The read on the ocean comes from the halo,
+     not from a brighter orange: a tight dark shadow under a wider one lifts
+     terracotta off teal without a plate, a box or a border behind it. */
+  color: var(--accent);
+  font-size: clamp(0.84rem, 1.35vw, 1.06rem);
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+  text-shadow:
+    0 1px 2px rgba(3, 16, 24, 0.92),
+    0 0 10px rgba(3, 16, 24, 0.8),
+    0 0 30px rgba(3, 16, 24, 0.55);
+  transition: opacity 0.4s ease;
+}
+body.th-zooming .scroll-cue__pick,
+body.th-deep .scroll-cue__pick { opacity: 0; }
 .scroll-cue__arrow {
   fill: none;
   stroke: rgba(246, 238, 218, 0.88);
@@ -903,7 +1202,7 @@ body.tour-detail-page #th-dest-layer { display: none !important; }
    time th-zooming clears, so nothing transitions then either. */
 body.th-zooming #world-map path.country,
 body.th-deep #world-map path.country { transition: none; }
-body.th-deep #world-map path.country[data-country-id="764"] {
+body.th-deep #world-map path.country.is-destination {
   /* No fill: the point is to see Thailand's own terrain. Just a fine coast
      so the shape stays unmistakable at close range. */
   fill: none;
@@ -1143,7 +1442,7 @@ body.th-noanim #thailand-route-svg { display: none; }
     animation: pageLoadFade 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
     animation-delay: 0.18s;
   }
-  #world-map path.country[data-country-id="764"] {
+  #world-map path.country.is-destination {
     fill: rgba(255, 210, 120, 0.18);
     stroke: #e8a860;
     stroke-width: 1.05;
@@ -1200,6 +1499,16 @@ body.th-noanim #thailand-route-svg { display: none; }
     /* The other cities: identical in every respect but a step quieter, so
        the origin and the destination of the journey still lead. */
     #flight-path-svg text.city-label { opacity: 0.62; }
+    /* The labels were cut for a dark satellite map: cream type with an ink
+       halo. On the painted sea that reads as fog, so the illustrated style
+       inverts them -- ink type with a paper halo, the same weight and
+       spacing. */
+    html.map-illustrated #flight-path-svg text {
+      fill: #2c3d33;
+      stroke: rgba(246, 241, 226, 0.85);
+      opacity: 0.92;
+    }
+    html.map-illustrated #flight-path-svg text.city-label { opacity: 0.72; }
     #country-tooltip {
       position: fixed;
       background: rgba(26, 26, 26, 0.9);
@@ -1217,6 +1526,21 @@ body.th-noanim #thailand-route-svg { display: none; }
 
     #country-tooltip.visible {
       opacity: 1;
+    }
+    /* The answer to clicking a country with nothing to visit. Same element as
+       the hover tooltip so it sits where the pointer is, in the map's own
+       editorial voice rather than the tooltip's UI grey. */
+    #country-tooltip.is-note {
+      background: rgba(246, 238, 218, 0.94);
+      color: #23301d;
+      font-family: var(--font-body);
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      padding: 8px 14px;
+      border-radius: 2px;
+      box-shadow: 0 2px 14px rgba(3, 16, 24, 0.45);
     }
 
     .site-top,
@@ -1628,6 +1952,22 @@ body.th-noanim #thailand-route-svg { display: none; }
       position: relative;
       z-index: 10;
     }
+    /* The panel belongs to the country the camera is over: a country with no
+       tours yet shows its placeholder card instead of Thailand's four. The
+       card-first page has no cinematic and no country to be over, so the
+       placeholder never applies there (its own .tour-card rule sets a
+       display, which is what this has to out-rank). */
+    .tour-card--placeholder { display: none; }
+    html.gz-simple .tour-cards-grid > .tour-card--placeholder { display: none !important; }
+    body.no-tour .tour-cards-grid > .tour-card:not(.tour-card--placeholder) { display: none; }
+    body.no-tour .tour-cards-grid > .tour-card--placeholder { display: grid; align-self: start; }
+    body.no-tour .tour-card--placeholder .landing-preview__body {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.15rem;
+      min-height: clamp(96px, 14vh, 150px);
+    }
     .landing-preview.tour-card::before {
       content: "";
       position: absolute;
@@ -1752,7 +2092,10 @@ body.th-noanim #thailand-route-svg { display: none; }
       position: relative;
       font-size: 0.78rem;
       font-weight: 600;
-      color: var(--primary);
+      /* The site's own orange (--accent), shared with the booking CTA and the
+         world-map instruction so the three read as one voice. Type, size,
+         spacing, underline and hover are untouched. */
+      color: var(--accent);
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -2807,11 +3150,16 @@ body.th-noanim #thailand-route-svg { display: none; }
       font-size: 0.9375rem;
       font-weight: 600;
       letter-spacing: 0.02em;
-      color: #fff;
-      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+      /* THE action on the page, so it carries the brand orange rather than
+         sitting in the same teal as every secondary surface. Both stops are
+         the oranges the palette already has -- --accent and --accent-hover,
+         the hover state's own colour -- so no new hue enters the site. The
+         text is the paper cream the rest of the page is printed on. */
+      color: var(--bg-white);
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
       border: none;
       border-radius: 12px;
-      box-shadow: 0 4px 16px rgba(15, 76, 92, 0.22);
+      box-shadow: 0 4px 16px rgba(192, 91, 66, 0.28);
       transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.4s cubic-bezier(0.4, 0, 0.2, 1);
       cursor: pointer;
       position: relative;
@@ -2837,7 +3185,7 @@ body.th-noanim #thailand-route-svg { display: none; }
     }
     .btn-reserve.book-button:hover {
       transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(15, 76, 92, 0.32), 0 0 28px rgba(20, 184, 166, 0.18);
+      box-shadow: 0 8px 24px rgba(192, 91, 66, 0.34), 0 0 28px rgba(217, 106, 78, 0.22);
     }
     .btn-reserve.book-button:active {
       transform: translateY(0);
@@ -5925,6 +6273,25 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       var phone = simple && (Math.min(screen.width || innerWidth, screen.height || innerHeight) < 600 ||
                              (forced === "cards" && innerWidth < 600));
       if (phone) document.documentElement.classList.add("gz-phone");
+      // Map style. "illustrated" is the site's own look: flat stylized land
+      // on a painted sea, vector all the way down (see MAP STYLE in the
+      // stylesheet). "satellite" is the photographic terrain with the
+      // per-country close-up JPGs. ?map=satellite / ?map=illustrated
+      // overrides for a look, and the choice is remembered.
+      try {
+        var mapStyle = (location.search.match(/[?&]map=(illustrated|satellite)\b/) || [])[1] ||
+                       localStorage.getItem("gezMapStyle") || "illustrated";
+        if (mapStyle !== "satellite") document.documentElement.classList.add("map-illustrated");
+        localStorage.setItem("gezMapStyle", mapStyle);
+        window.__gezMapStyle = mapStyle;
+      } catch (e) { document.documentElement.classList.add("map-illustrated"); window.__gezMapStyle = "illustrated"; }
+      // ?debug=geo -- development only, never remembered. Paints every
+      // geometry by what the data says it is (land / water / province /
+      // river / border) and drops the CRT, so a misclassified feature reads
+      // as wrong instead of merely stylised.
+      try {
+        if (/[?&]debug=geo\b/.test(location.search)) document.documentElement.classList.add("debug-geo");
+      } catch (e) {}
       // The CRT tube (see VINTAGE FILM) is a backdrop pass through an SVG
       // displacement filter. Chromium runs those; WebKit does not, and it
       // must not be handed the declaration. --vf-curve (px at the corners)
@@ -5995,17 +6362,13 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
   <!-- Shown only while the reader is parked on the opening world view; its
        opacity comes off the same master progress as everything else. -->
 
+  <!-- Scrolling no longer chooses a country, so the mouse, the "keep
+       exploring" line and the down arrow are gone rather than hidden: an
+       instruction to scroll down would now be a lie. What is left is the one
+       thing the reader needs to know. -->
   <div id="scroll-cue" aria-hidden="true">
-    <svg class="scroll-cue__mouse" viewBox="0 0 24 42" width="24" height="42">
-      <rect x="1.2" y="1.2" width="21.6" height="39.6" rx="10.8" />
-      <circle class="scroll-cue__wheel" cx="12" cy="11.5" r="1.8" />
-    </svg>
     <span class="scroll-cue__stack">
-      <span class="scroll-cue__label" data-tr="Keşfetmeye devam et" data-en="Keep exploring">Keşfetmeye devam et</span>
-      <svg class="scroll-cue__arrow" viewBox="0 0 18 15" width="18" height="15">
-        <path d="M9 1.5 L9 9.5" />
-        <path d="M4.6 6 L9 10.6 L13.4 6" />
-      </svg>
+      <span class="scroll-cue__label scroll-cue__pick" data-tr="Keşfetmek istediğin ülkeye tıkla" data-en="Click the country you want to explore">Keşfetmek istediğin ülkeye tıkla</span>
     </span>
   </div>
   <div class="page-layer">
@@ -6016,7 +6379,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
   <header class="site-top">
     <div class="site-top__inner">
       <div class="site-top__start">
-        <a class="site-top__brand logo" href="#" id="site-brand">Gezeceyik<span class="site-top__brand-mark" aria-hidden="true">!</span></a>
+        <a class="site-top__brand logo" href="#" id="site-brand" data-tr-aria-label="Ana sayfa — dünya haritasına dön" data-en-aria-label="Home — back to the world map" aria-label="Ana sayfa — dünya haritasına dön">Gezeceyik<span class="site-top__brand-mark" aria-hidden="true">!</span></a>
         <button type="button" class="site-top__back" id="back-to-landing" hidden>
           <span class="i18n" data-tr="← Ana sayfa" data-en="← Home">← Ana sayfa</span>
         </button>
@@ -6186,6 +6549,14 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
           </div>
         </div>
       </button>
+      <!-- The pinned panel for a country whose tours are not up yet. Same
+           card shell, same grid, deliberately empty of information. -->
+      <div class="landing-preview tour-card tour-card--placeholder" aria-hidden="true">
+        <div class="landing-preview__body">
+          <p class="landing-preview__tier" id="no-tour-note" data-tr="ŞU ANDA AKTİF TUR YOK" data-en="NO CURRENT TOUR">ŞU ANDA AKTİF TUR YOK</p>
+          <h3 class="landing-preview__title" id="no-tour-country" data-tr="Hollanda" data-en="Netherlands">Hollanda</h3>
+        </div>
+      </div>
     </div>
   </div>
     </div><!-- /thailand-zoom-viewport -->
@@ -6776,6 +7147,23 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     // The three stops of the Thailand stage. One dataset for both pages: the
     // cinematic hangs these off the map as annotations, the card-first page
     // lists them as plain cards. Names are the same in both languages.
+    // ===== COUNTRIES =====================================================
+    // The cinematic is one camera, one timeline, one state machine; the
+    // COUNTRY is a parameter of it. Everything the flight needs to know about
+    // where it is going lives in this table, and `CO` is whichever entry the
+    // reader last picked on the world map (Thailand until they pick another,
+    // so scrolling straight down is exactly what it always was).
+    //
+    //   iso    the world map's own country id -- the camera measures its real
+    //          path, so the framing comes from the projection, never from
+    //          hand-typed screen coordinates
+    //   zoom   how deep the flight goes
+    //   dests  the stops presented on arrival (see DESTS below for the shape)
+    //   dios   hand-drawn miniature scenes per stop, or null for none
+    //   route  whether a route is drawn between the stops
+    //
+    // Adding a country is an entry here plus its stops: no second timeline,
+    // no second loop, no second set of scroll rules.
     const DESTS = [
       { key: "phuket", lonlat: [98.39, 7.88], n: "01",
         name: { tr: "Phuket", en: "Phuket" },
@@ -6816,6 +7204,110 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         ],
         dx: 118, dy: -88 }
     ];
+
+    // Placeholders, deliberately empty: three anchors spread across the
+    // country so the stage has something to present, with no invented name,
+    // programme, date or price. Fill in name/region/meta/detail here and they
+    // become real stops -- the renderer, the cards and the timeline need no
+    // other change. dx/dy are the label's offset from its coordinate.
+    const DESTS_NL = [
+      { key: "nl1", lonlat: [4.90, 52.37], n: "01",
+        name: { tr: "—", en: "—" },
+        region: { tr: "", en: "" },
+        meta: { tr: "Yakında", en: "Coming soon" },
+        detail: [{ tr: "Yakında", en: "Coming soon" }],
+        dx: 118, dy: -70 },
+      { key: "nl2", lonlat: [4.48, 51.92], n: "02",
+        name: { tr: "—", en: "—" },
+        region: { tr: "", en: "" },
+        meta: { tr: "Yakında", en: "Coming soon" },
+        detail: [{ tr: "Yakında", en: "Coming soon" }],
+        dx: 128, dy: 10 },
+      { key: "nl3", lonlat: [6.57, 53.22], n: "03",
+        name: { tr: "—", en: "—" },
+        region: { tr: "", en: "" },
+        meta: { tr: "Yakında", en: "Coming soon" },
+        detail: [{ tr: "Yakında", en: "Coming soon" }],
+        dx: 108, dy: 78 }
+    ];
+
+    // India, on the Netherlands' pattern: announced, with its stops still to
+    // be published. Real coordinates, placeholder copy -- nothing here claims
+    // an itinerary that does not exist yet.
+    const DESTS_IN = [
+      { key: "in1", lonlat: [77.21, 28.61], n: "01",
+        name: { tr: "—", en: "—" },
+        region: { tr: "", en: "" },
+        meta: { tr: "Yakında", en: "Coming soon" },
+        detail: [{ tr: "Yakında", en: "Coming soon" }],
+        dx: 118, dy: -70 },
+      { key: "in2", lonlat: [75.79, 26.91], n: "02",
+        name: { tr: "—", en: "—" },
+        region: { tr: "", en: "" },
+        meta: { tr: "Yakında", en: "Coming soon" },
+        detail: [{ tr: "Yakında", en: "Coming soon" }],
+        dx: 128, dy: 10 },
+      { key: "in3", lonlat: [72.88, 19.08], n: "03",
+        name: { tr: "—", en: "—" },
+        region: { tr: "", en: "" },
+        meta: { tr: "Yakında", en: "Coming soon" },
+        detail: [{ tr: "Yakında", en: "Coming soon" }],
+        dx: 108, dy: 78 }
+    ];
+
+    // closeup: the high-resolution JPG a country is drawn from at close
+    // range, in maps/. `bounds` is [lon0, lon1, lat0, lat1] -- the window the
+    // image covers, without which a JPG cannot be placed on a projection --
+    // `px` its source pixels per degree, `tone` the per-channel map that puts
+    // it into the world texture's grade. Every country goes through the same
+    // renderer; only these four values differ. The map keeps one level resident per country and
+    // blends it in over the world texture as the camera closes.
+    //
+    // px is not decoration. The camera needs
+    //     required = flightZoom x (viewportWidth / 6.5) x PI/180 x devicePixelRatio
+    // source pixels per degree to stay sharp, and mapQuality() reports
+    // supplied against required for every country at load: Thailand needs 62
+    // at its 8.0 on a 1440-wide 2x screen and supplies 60; the Netherlands,
+    // flown five times deeper, needs 213 and supplies 240. A country with no
+    // closeup simply stays on the world texture (11.4 px/degree) and will be
+    // soft at close range -- which is what mapQuality() is there to say.
+    //
+    // tools/make-country-tile.mjs cuts a crop at the right resolution from
+    // NASA Blue Marble Next Generation imagery, fits the tone against the
+    // world texture and prints the block to paste here.
+    const COUNTRIES = {
+      thailand: {
+        key: "thailand", iso: "764", label: { tr: "Tayland", en: "Thailand" },
+        // `tours` is whether the country has BOOKABLE tour cards in the panel,
+        // which is not the same question as whether it has route stops on the
+        // map. The Netherlands and India have stops ("Yakında") and no cards;
+        // without this they inherited Thailand's four, because the card grid
+        // is Thailand's own static markup.
+        zoom: 8.0, tours: true, dests: DESTS, route: true, diorama: true,
+        closeup: { closeupImage: "maps/thailand.jpg", bounds: [60, 128, -9, 34], px: 60,
+                   tone: [{ slope: 1.0852, intercept: 0.1712 },
+                          { slope: 0.9984, intercept: 0.2024 },
+                          { slope: 1.3473, intercept: 0.1054 }] }
+      },
+      india: {
+        key: "india", iso: "356", label: { tr: "Hindistan", en: "India" },
+        dests: DESTS_IN, route: false, diorama: false
+      },
+      netherlands: {
+        key: "netherlands", iso: "528", label: { tr: "Hollanda", en: "Netherlands" },
+        dests: DESTS_NL, route: false, diorama: false,
+        closeup: { closeupImage: "maps/netherlands.jpg", bounds: [1, 11, 48, 56], px: 240,
+                   tone: [{ slope: 1.6184, intercept: 0 },
+                          { slope: 1.4127, intercept: 0 },
+                          { slope: 1.2725, intercept: 0 }] }
+      }
+      // zoom is optional: without one the country flies to whatever depth
+      // frames it like Thailand (see measure()).
+    };
+    // The country the camera flies to. Never reassigned while a shot is in
+    // flight -- see selectCountry().
+    let CO = COUNTRIES.thailand;
+    const DEFAULT_COUNTRY = COUNTRIES.thailand;
 
     // One stop as a card: the numeral, the name, the region and meta lines,
     // and the detail block that opens on tap. `outer` is the class that
@@ -6861,8 +7353,14 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     }
     whenMapReady(function () {
     (function initWorldMapBackground() {
-      const DATA_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
-      const BORDERS_URL = "thailand-borders.json";
+      // The world, at Natural Earth 1:50m: 241 countries, 1 616 polygons,
+      // 99 539 points, 756 kB (230 kB gzipped). It replaced 1:110m, which is
+      // 285 polygons and 10 587 points for the whole planet -- the Netherlands
+      // was sixteen of them -- and which is why the map read as hand-drawn
+      // blobs with the islands missing. Every country on screen comes from
+      // this one file; a destination and its neighbours are raised to 1:10m
+      // from that country's own detail file, and nothing else swaps.
+      const DATA_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json";
       const ISO_COUNTRY = { 792: "Turkey", 196: "Cyprus", 764: "Thailand" };
       const COUNTRY_NAME_TR = {
         "Fiji": "Fiji", "Tanzania": "Tanzanya", "W. Sahara": "Batı Sahra", "Canada": "Kanada",
@@ -6925,15 +7423,38 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       if (!mapSvg || !terrainCanvas || !window.d3 || !window.topojson) return;
 
       const TERRAIN_MAP_URL = "world-terrain-map.jpg?v=4";
+      // The world texture is 4096 px across 360 degrees. Every close-up is
+      // measured against this: it is what a country falls back to.
+      const WORLD_PX_PER_DEG = 4096 / 360;
+      // How many land tints the illustrated style deals out (see MAP STYLE).
+      const TINTS = 12;
       // The close-up source. Cut from the same NASA imagery the world texture
       // comes from (verified: it correlates 0.91 against the shipped texture
       // at zero offset, falling off symmetrically either side), so it carries
       // the same coastlines and the same land -- only far more detail. It is
       // equirectangular like the world image, just over a window instead of
       // the globe, which is what lets the same strip renderer draw it.
-      const TILE_URL = "thailand-terrain.jpg";
-      const TILE_LON0 = 60, TILE_LON1 = 128;   // the crop's geographic bounds
-      const TILE_LAT0 = -9, TILE_LAT1 = 34;
+      // The close-up registry, built from the country table so there is one
+      // source of truth (see COUNTRIES ... closeup). Each entry is a window of
+      // the same equirectangular imagery the world texture comes from, so the
+      // strip renderer that draws the globe draws these too, registered by
+      // construction, and `tone` is the per-channel map that puts the crop
+      // into the world texture's grade.
+      const TILES = (function () {
+        const out = {};
+        for (const k in COUNTRIES) {
+          const C = COUNTRIES[k], cu = C.closeup;
+          if (!cu) continue;
+          out[C.iso] = { key: k, url: cu.closeupImage, px: cu.px, tone: cu.tone,
+                         lon0: cu.bounds[0], lon1: cu.bounds[1],
+                         lat0: cu.bounds[2], lat1: cu.bounds[3] };
+        }
+        return out;
+      })();
+      let TILE = TILES[COUNTRIES.thailand.iso];
+      let TILE_TONE_CUR = TILE.tone;
+      let TILE_LON0 = TILE.lon0, TILE_LON1 = TILE.lon1;
+      let TILE_LAT0 = TILE.lat0, TILE_LAT1 = TILE.lat1;
       // The world texture is a brighter, bluer grade than raw NASA. Fitted per
       // channel over land in this window so the tile arrives already wearing
       // the map's own look -- without this the blend reads as a colour change
@@ -6999,14 +7520,18 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
 
       function loadTerrainMap() {
         if (terrainMapReady) return terrainMapReady;
+        // Illustrated: nothing photographic is fetched at all -- not the 4096
+        // world texture, not a single close-up. The map is ready as soon as
+        // the topology is.
+        if (ILLUSTRATED) { terrainMapReady = Promise.resolve(); return terrainMapReady; }
         terrainMapReady = new Promise(function (resolve) {
           if (terrainImg) {
             resolve();
             return;
           }
           const tile = new Image();
-          tile.onload = function () { tileImg = tile; buildTileSource(); };
-          tile.src = TILE_URL;
+          tile.onload = function () { tileImg = tile; TILE.img = tile; buildTileSource(tile, TILE.tone, TILE); };
+          tile.src = TILE.url;
           const img = new Image();
           img.onload = function () {
             terrainImg = img;
@@ -7039,16 +7564,26 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       // feComponentTransfer is the only thing that applies a per-channel
       // slope/intercept on a canvas, and doing it here means every later draw
       // is a plain drawImage.
-      function buildTileSource() {
-        if (!tileImg || !tileImg.naturalWidth) return;
+      // In the illustrated style the land is the vector fill, so none of the
+      // photographic pipeline runs: no world texture decode, no mips, no
+      // close-up JPG, no tone pass. The code stays -- the style is a switch,
+      // not a deletion -- and everything downstream (camera, icons, labels,
+      // route, dioramas) is identical either way.
+      const ILLUSTRATED = document.documentElement.classList.contains("map-illustrated");
+      function buildTileSource(img, tone, into) {
+        if (ILLUSTRATED) return null;
+        img = img || tileImg;
+        tone = tone || TILE_TONE_CUR;
+        if (!img || !img.naturalWidth) return null;
         const c = document.createElement("canvas");
-        c.width = tileImg.naturalWidth;
-        c.height = tileImg.naturalHeight;
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
         const x = c.getContext("2d");
         if (!x) return;
         const NS = "http://www.w3.org/2000/svg";
         let host = document.getElementById("th-tone-defs");
-        if (!host) {
+        if (host) host.remove();          // each tile has its own fit
+        {
           host = document.createElementNS(NS, "svg");
           host.setAttribute("id", "th-tone-defs");
           host.setAttribute("width", "0");
@@ -7059,16 +7594,96 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
               "<feComponentTransfer>" +
                 ["R", "G", "B"].map(function (ch, i) {
                   return '<feFunc' + ch + ' type="linear" slope="' +
-                    TILE_TONE[i].slope + '" intercept="' +
-                    TILE_TONE[i].intercept + '"/>';
+                    tone[i].slope + '" intercept="' +
+                    tone[i].intercept + '"/>';
                 }).join("") +
               "</feComponentTransfer></filter>";
           document.body.appendChild(host);
         }
         x.filter = "url(#th-tile-tone)";
-        x.drawImage(tileImg, 0, 0);
+        x.drawImage(img, 0, 0);
         x.filter = "none";
-        tileSrc = c;
+        if (into) into.src = c;
+        if (!into || into === TILE) tileSrc = c;
+        return c;
+      }
+
+      // Supplied against required source resolution, per country, for the
+      // window and screen actually in use. This is the whole quality rule in
+      // one function: a country is as sharp as Thailand when its close-up
+      // supplies at least as many source pixels per degree as the camera
+      // magnifies at that country's flight zoom. Reported at load and exposed
+      // for the debug panel; a shortfall is a warning, never a silent blur.
+      function mapQuality() {
+        const w = window.innerWidth, dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const out = [];
+        for (const k in COUNTRIES) {
+          const C = COUNTRIES[k];
+          const z = C.zoomFit || C.zoom || 0;
+          // d3 geoMercator at scale z*(w/6.5): one degree of longitude is
+          // that many px on screen, and dpr device pixels behind each.
+          const required = z ? z * (w / 6.5) * Math.PI / 180 * dpr : 0;
+          const supplied = (C.closeup && C.closeup.px) || WORLD_PX_PER_DEG;
+          out.push({
+            country: k,
+            zoom: +z.toFixed(1),
+            requiredPxPerDeg: +required.toFixed(0),
+            suppliedPxPerDeg: supplied,
+            ratio: required ? +(supplied / required).toFixed(2) : null,
+            asset: (C.closeup && C.closeup.closeupImage) || "world texture only"
+          });
+        }
+        return out;
+      }
+      function reportMapQuality() {
+        mapQuality().forEach(function (q) {
+          if (q.ratio != null && q.ratio < 0.9) {
+            console.warn("[gezeceyik] " + q.country + " close-up is short of source detail: " +
+              q.suppliedPxPerDeg + " px/deg supplied, " + q.requiredPxPerDeg +
+              " needed at zoom " + q.zoom + " (" + q.asset + "). " +
+              "Cut a larger crop with tools/make-country-tile.mjs.");
+          }
+        });
+      }
+
+      // Decode and tone a country's close-up now, so that switching to it
+      // mid-flight is a reference swap rather than a 2400x1920 filtered draw
+      // inside a frame of the camera move.
+      // At most two close-ups stay decoded: the one on screen and the one
+      // being approached. Any other country's canvas is dropped -- the image
+      // itself stays in the HTTP cache, so coming back re-tones it in one
+      // draw rather than re-downloading. Nothing is ever released while it is
+      // the current or the incoming destination, so reverse navigation never
+      // finds a country without its texture.
+      const TILE_KEEP = 2;
+      const tileUse = [];
+      function touchTile(iso) {
+        const i = tileUse.indexOf(iso);
+        if (i >= 0) tileUse.splice(i, 1);
+        tileUse.push(iso);
+        while (tileUse.length > TILE_KEEP) {
+          const drop = tileUse.shift();
+          const t = TILES[drop];
+          if (!t || t === TILE) continue;
+          t.src = null; t.img = null; t.loading = false;
+        }
+      }
+      function preloadTile(iso) {
+        if (ILLUSTRATED) return;
+        const t = TILES[String(iso)];
+        if (!t) return;
+        touchTile(String(iso));
+        if (t.src || t.loading) return;
+        t.loading = true;
+        const im = new Image();
+        im.decoding = "async";
+        im.onload = function () {
+          t.loading = false;
+          t.img = im;
+          buildTileSource(im, t.tone, t);
+          if (t === TILE) { tileImg = im; tileSrc = t.src; }
+        };
+        im.src = t.url;
       }
 
       // 0 while the close-up is irrelevant, 1 once it has taken over.
@@ -7338,10 +7953,567 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         ctx.restore();
       }
 
+      // ---- geographic detail ------------------------------------------------
+      // Per country: its provinces, the major rivers and lakes across it and
+      // its larger cities, all real Natural Earth geometry (see
+      // tools/make-country-detail.mjs), in ONE group per country, built once
+      // and re-projected with everything else. Which layers are visible is a
+      // function of --geo, in CSS -- this code never reads the camera.
+      const detailCache = Object.create(null);
+      let detailLayer = null;
+      let wantDetail = null;      // the country whose detail should be on screen
+      // The country fills are opaque, so both overlays belong after them --
+      // and a file that arrives before the world topology does (a local
+      // maps/*.json beats a CDN every time) would otherwise be appended to an
+      // empty map and end up underneath the whole world. Water first, then
+      // the detail layer, whose province fill is itself opaque.
+      function orderLayers() {
+        if (!mapSvg) return;
+        // water, then the admin-1 boundaries over it, then the detail layer --
+        // whose province fill is opaque, which is what keeps the global
+        // boundaries from doubling up with a destination's own seams.
+        // Unconditional, and in this order: whichever layer was created last
+        // would otherwise sit wherever it happened to land. Called when a
+        // layer is built, never per frame.
+        const chain = [waterLayer];
+        LINE_LAYERS.forEach(function (L) { chain.push(lineState[L.key].layer); });
+        chain.push(detailLayer);
+        chain.forEach(function (el) {
+          if (el && el.parentNode === mapSvg) mapSvg.appendChild(el);
+        });
+      }
+      function ensureDetailLayer() {
+        if (!mapSvg) return null;
+        if (!detailLayer) {
+          const NS = "http://www.w3.org/2000/svg";
+          detailLayer = document.createElementNS(NS, "g");
+          detailLayer.setAttribute("class", "geo-detail");
+        }
+        if (detailLayer.parentNode !== mapSvg) mapSvg.appendChild(detailLayer);
+        orderLayers();
+        return detailLayer;
+      }
+      // --- inland water -----------------------------------------------------
+      // The map draws country polygons; water used to be the absence of one.
+      // This layer gives it its own geometry, from Natural Earth's lakes, at
+      // the same two tiers the world is drawn at -- so a lake is a lake at
+      // every zoom instead of appearing only once a country is prepared.
+      // It sits directly above the country fills and below the detail layer,
+      // whose provinces are opaque: inside a destination those provinces
+      // cover this, and that country's own 1:10m lakes draw over them.
+      let waterLayer = null;
+      let waterFeatures = [];
+      function ensureWaterLayer() {
+        if (!mapSvg) return null;
+        if (!waterLayer) {
+          waterLayer = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          waterLayer.setAttribute("class", "geo-water");
+        }
+        if (waterLayer.parentNode !== mapSvg) mapSvg.appendChild(waterLayer);
+        orderLayers();
+        return waterLayer;
+      }
+      // A finer tier REPLACES the one before it; the two are never stacked.
+      function setWaterFeatures(list) {
+        if (!list || !list.length) return;
+        waterFeatures = list;
+        const g = ensureWaterLayer();
+        if (!g) return;
+        while (g.firstChild) g.removeChild(g.firstChild);
+        const NS = "http://www.w3.org/2000/svg";
+        list.forEach(function (f) {
+          if (!f || !f.geometry) return;
+          cacheFeatureBox(f);
+          const el = document.createElementNS(NS, "path");
+          el.__f = f;
+          if (f.properties && f.properties.kind) el.setAttribute("data-kind", f.properties.kind);
+          g.appendChild(el);
+        });
+        orderLayers();
+        projectWater(false);
+      }
+      // Projected by the same projection as everything else, on the same
+      // commits. `visibleOnly` matches what the country paths do while the
+      // camera is moving. Water and the admin-1 boundaries share this: both
+      // are feature layers with a cached geographic box per path.
+      function projectLayer(layer, visibleOnly, maxRank) {
+        if (!layer || !projection || !path) return;
+        // The window the camera can see, in lon/lat, computed ONCE by
+        // inverting the viewport corners -- then every feature is culled by
+        // comparing its cached box against it. Projecting four corners per
+        // feature instead costs four projections each, which at a thousand
+        // admin-1 buckets is five thousand a frame and was measured as
+        // p95 19ms -> 42ms.
+        let win = null;
+        if (visibleOnly && projection.invert) {
+          const w = window.innerWidth, h = window.innerHeight;
+          const b = bleedOf(w, h), m = 80;
+          let lo = 180, la = 90, hi = -180, lb = -90, ok = true;
+          for (let k = 0; k < 4; k++) {
+            const px = (k < 2 ? -m : w + m) + b.bx;
+            const py = (k % 2 ? -m : h + m) + b.by;
+            const q = projection.invert([px, py]);
+            if (!q || !isFinite(q[0]) || !isFinite(q[1])) { ok = false; break; }
+            if (q[0] < lo) lo = q[0]; if (q[0] > hi) hi = q[0];
+            if (q[1] < la) la = q[1]; if (q[1] > lb) lb = q[1];
+          }
+          if (ok && hi - lo < 355) win = [lo, la, hi, lb];
+        }
+        const kids = layer.childNodes;
+        for (let i = 0; i < kids.length; i++) {
+          const el = kids[i], f = el.__f;
+          if (!f) continue;
+          // A bucket the camera is not close enough to show is not projected
+          // and not painted: CSS opacity alone still costs both. The rank is
+          // Natural Earth's, so this is the dataset deciding, not a guess.
+          if (maxRank != null && f.properties && f.properties.rank > maxRank) {
+            if (el.style.display !== "none") el.style.display = "none";
+            continue;
+          }
+          if (el.style.display) el.style.display = "";
+          const bb = win && f.__bbox;
+          if (bb && (bb[2] < win[0] || bb[0] > win[2] || bb[3] < win[1] || bb[1] > win[3])) {
+            // Off screen draws NOTHING -- not the last thing it drew. Skipping
+            // the write and leaving the old `d` is what made a flight into a
+            // country flash with other countries' detail: at the world view
+            // every bucket has a world-scale path, and as the camera closes in
+            // those paths stay inside the viewport while the buckets' real
+            // positions leave the window, so the cull kept them on screen.
+            // Measured on the world -> Netherlands flight: 1004 admin-1
+            // buckets drawing mid-flight against 14 at rest, cleared in one
+            // jump by the settle commit. Clearing costs less than projecting.
+            if (el.getAttribute("d")) el.setAttribute("d", "");
+            continue;
+          }
+          el.setAttribute("d", path(f) || "");
+        }
+      }
+      const projectWater = function (visibleOnly) { projectLayer(waterLayer, visibleOnly); };
+      // The admin-1 boundaries are transparent below the magnification their
+      // CSS ramp starts at, and the world view is where all 209 buckets are on
+      // screen at once -- so that is exactly where projecting them would cost
+      // the most and show the least. The threshold is the ramp's own.
+      // Below the magnification a layer's CSS ramp starts at it is transparent
+      // -- but a transparent path is still a painted path, and the world view
+      // is where every bucket is on screen at once. Take it out of the tree
+      // instead. One style write per layer, only when it changes.
+      const projectLineLayers = function (visibleOnly) {
+        LINE_LAYERS.forEach(function (L) {
+          const g = lineState[L.key].layer;
+          if (!g) return;
+          const off = viewZ < L.minMag;
+          const want = off ? "none" : "";
+          if (g.style.display !== want) g.style.display = want;
+          if (!off) projectLayer(g, visibleOnly, L.rankAt ? L.rankAt(viewZ) : null);
+        });
+      };
+      function loadWater(url) {
+        return d3.json(url)
+          .then(function (d) { if (d && d.water && d.water.features) setWaterFeatures(d.water.features); })
+          .catch(function () {});
+      }
+
+      // --- first-order administrative boundaries -----------------------------
+      // Natural Earth publishes admin-1 twice: as polygons, and as the
+      // boundary LINES between them with national borders and coastlines
+      // already removed. The lines are what this map wants -- the country
+      // fills and their borders are already drawn, so a province polygon
+      // would only repaint the same colour, and a line cannot run outside its
+      // country, cross a neighbour or change a country's shape. One global
+      // file, bucketed into a 10-degree grid so the same box test that culls
+      // countries and water culls it too. Nothing here knows a country name:
+      // what shows is a function of the camera's magnification.
+      // Two global line layers, one pipeline: the admin-1 boundaries and the
+      // rivers. Both are Natural Earth lines bucketed into a 3-degree grid, so
+      // both are built, ordered, culled and projected by the same code; the
+      // only difference between them is a class, a file and the zoom they
+      // start at. Rivers carry Natural Earth's own scalerank per bucket, which
+      // is what decides when each one appears -- the dataset's judgement of a
+      // river's importance, not a guess from its length on screen.
+      const LINE_LAYERS = [
+        { key: "admin1", cls: "geo-admin1", url: "maps/admin1-lines.json", minMag: 2.5 },
+        { key: "rivers", cls: "geo-waterways", url: "maps/rivers-lines.json", minMag: 1.8,
+          // Natural Earth's scalerank, banded by magnification: the great
+          // rivers from the regional view, the lesser ones only once the
+          // camera is in close enough for them to be legible rather than
+          // noise. Matches the CSS fade, so nothing pops.
+          rankAt: function (z) { return z >= 9 ? 7 : z >= 4 ? 5 : 3; } }
+      ];
+      const lineState = Object.create(null);
+      LINE_LAYERS.forEach(function (L) { lineState[L.key] = { layer: null, features: [], req: false }; });
+      function ensureLineLayer(L) {
+        if (!mapSvg) return null;
+        const st = lineState[L.key];
+        if (!st.layer) {
+          st.layer = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          st.layer.setAttribute("class", L.cls);
+        }
+        if (st.layer.parentNode !== mapSvg) mapSvg.appendChild(st.layer);
+        orderLayers();
+        return st.layer;
+      }
+      function buildLineLayer(L) {
+        const st = lineState[L.key];
+        const g = ensureLineLayer(L);
+        if (!g || !st.features.length) return;
+        const NS = "http://www.w3.org/2000/svg";
+        while (g.firstChild) g.removeChild(g.firstChild);
+        st.features.forEach(function (f) {
+          cacheFeatureBox(f);
+          const el = document.createElementNS(NS, "path");
+          el.__f = f;
+          const rank = f.properties && f.properties.rank;
+          if (rank != null) el.setAttribute("data-rank", String(rank));
+          g.appendChild(el);
+        });
+        orderLayers();
+        projectLayer(g, false, L.rankAt ? L.rankAt(viewZ) : null);
+      }
+      function loadLineLayers() {
+        LINE_LAYERS.forEach(function (L) {
+          const st = lineState[L.key];
+          if (st.features.length) { buildLineLayer(L); return; }
+          if (st.req) return;
+          st.req = true;
+          d3.json(L.url)
+            .then(function (d) {
+              st.features = (d && d.lines && d.lines.features) || [];
+              buildLineLayer(L);
+            })
+            .catch(function () {});
+        });
+      }
+
+      // The regional 1:50m tier that used to live here is gone: the WORLD is
+      // 1:50m now, so swapping 1:50m over 1:50m was a second fetch of the same
+      // file and a walk over 241 features to replace each one with itself. A
+      // destination that needs more than that gets its neighbours at 1:10m
+      // from its own detail file (see upgradeCountryGeometry).
+      // The assets a close-up needs, fetched once, before any flight.
+      let regionalAssetsAsked = false;
+      function loadRegionalAssets() {
+        if (regionalAssetsAsked) return;
+        regionalAssetsAsked = true;
+        loadWater("maps/water-50m.json");
+        loadLineLayers();
+      }
+
+      function loadCountryDetail(key) {
+        if (!key || detailCache[key] !== undefined) return;
+        detailCache[key] = null;                       // in flight
+        fetch("maps/" + key + "-detail.json")
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            detailCache[key] = d || false;
+            upgradeCountryGeometry(key);
+            buildDetail(key);
+            // Arrived late for a country already on screen: install its tier.
+            if (neighbourTier === key) setNeighbourTier(key);
+          })
+          .catch(function () { detailCache[key] = false; });
+      }
+      // LOD, not a second shape. A detail file carries the same country at a
+      // finer tier, so it REPLACES the geometry of the feature the world map
+      // already holds instead of drawing beside it. Every consumer reads that
+      // one object -- the path element, the .is-destination highlight, the
+      // wash's spotlight hole, the camera's framing in measure() -- so there
+      // is no highlight silhouette that can drift out of step with the normal
+      // one, and nothing has to be told that a country got more detailed.
+      // Done once, before any flight (prepareCountry asks for the file), so
+      // the shape never changes mid-transition.
+      function upgradeCountryGeometry(key) {
+        const d = detailCache[key];
+        if (!d || !d.land || !d.land.features || !d.land.features.length) return false;
+        let iso = null;
+        for (const k in TILES) if (TILES[k] && TILES[k].key === key) iso = k;
+        if (iso == null || !features.length) return false;
+        const f = features.filter(function (x) { return String(x.id) === String(iso); })[0];
+        if (!f || f.__lodOwn) return false;
+        const polys = [];
+        d.land.features.forEach(function (lf) {
+          const g = lf && lf.geometry;
+          if (!g) return;
+          if (g.type === "Polygon") polys.push(g.coordinates);
+          else if (g.type === "MultiPolygon") g.coordinates.forEach(function (pp) { polys.push(pp); });
+        });
+        if (!polys.length) return false;
+        // A detail file is built inside a window, so it carries the country's
+        // land in that window and nothing else: netherlands-detail declares
+        // bounds [1,11,48,56] and so ships the 9 rings of the metropolitan
+        // Netherlands, not the Caribbean municipalities at -68. Carrying those
+        // outliers over was tried and reverted: measure() frames the camera
+        // from this path's bbox, so a ring at -68 aims the Netherlands flight
+        // at the mid-Atlantic and collapses its zoom to the floor. Framing the
+        // main landmass instead of the bbox would fix that for every country
+        // with distant territory (France reaches Reunion, Norway Svalbard),
+        // but that is the camera, and the camera is not what this is for.
+        // What is lost is three sub-pixel dots at world view; what would be
+        // lost otherwise is the flight.
+        f.__world = f.geometry;
+        f.geometry = { type: "MultiPolygon", coordinates: polys };
+        f.__lod = key;
+        f.__lodOwn = true;              // its own full outline, never overwritten
+        cacheFeatureBox(f);
+        // The land around it is NOT upgraded here -- see setNeighbourTier.
+        if (path && mapSvg) {
+          const el = mapSvg.querySelector('path.country[data-country-id="' + iso + '"]');
+          if (el) el.setAttribute("d", path(f) || "");
+          // thailandFeature is this same object, so the hole only needs
+          // re-cutting, not re-pointing.
+          if (String(iso) === String(destIso)) {
+            const cut = document.getElementById("th-spot-cut");
+            if (cut) cut.setAttribute("d", path(f) || "");
+          }
+        }
+        // The camera frames a country from its projected bbox, which just
+        // changed. Re-measuring is the cinematic's job; it listens for this.
+        document.dispatchEvent(new CustomEvent("gez:geometry", { detail: key }));
+        return true;
+      }
+      // The neighbour tier is WINDOW-CLIPPED DATA, and that is the whole
+      // reason this function exists.
+      //
+      // A detail file carries the land around its destination at 1:10m, but
+      // only the land inside that destination's window: netherlands-detail
+      // declares bounds [1,11,48,56], so its France stops dead at 48.52N and
+      // its Austria is a 40-point crumb of the north-west corner. Inside the
+      // Netherlands view that is exactly right -- nothing else is on screen,
+      // and shipping the rest would be paying for geometry nobody can see.
+      //
+      // Installed at WORLD view it is a catastrophe. It was: the geometry was
+      // written straight into the shared feature objects the moment the file
+      // landed, and prepareAll() asks for every file at load, so the world map
+      // lost everything south of 48.5N across France, Germany, Austria and
+      // Czechia -- one contiguous hole through the middle of Europe. That hole
+      // was the bug; the data was never missing, it was out of its window.
+      //
+      // So the tier is scoped to the destination that owns it: installed when
+      // that country is entered, reverted to the authoritative 1:50m world
+      // geometry when it is left. The country's OWN outline is a different
+      // case and is not touched here -- it is complete, not clipped, so it
+      // stays (see __lodOwn in upgradeCountryGeometry).
+      let neighbourTier = null;
+      function setNeighbourTier(key) {
+        if (!features.length) { neighbourTier = key || null; return false; }
+        const byId = Object.create(null);
+        features.forEach(function (x) { if (x.id != null) byId[Number(x.id)] = x; });
+        const touched = [];
+        // Out with the old: every borrowed outline goes back to the world.
+        features.forEach(function (t) {
+          if (!t.__lodFrom) return;
+          if (t.__world) t.geometry = t.__world;
+          t.__lodFrom = null;
+          t.__lod = null;
+          touched.push(t);
+        });
+        // In with the new, if the country that owns it is the one on screen.
+        const d = key ? detailCache[key] : null;
+        const near = d && d.neighbours && d.neighbours.features;
+        if (near && near.length) {
+          near.forEach(function (nf) {
+            const t = nf && nf.id != null ? byId[Number(nf.id)] : null;
+            if (!t || t.__lodOwn || !nf.geometry) return;
+            if (!t.__world) t.__world = t.geometry;   // the 1:50m original
+            t.geometry = nf.geometry;
+            t.__lodFrom = key;
+            t.__lod = key;
+            touched.push(t);
+          });
+        }
+        neighbourTier = key || null;
+        if (!touched.length) return false;
+        touched.forEach(function (t) {
+          cacheFeatureBox(t);
+          if (path && mapSvg) {
+            const el = mapSvg.querySelector('path.country[data-country-id="' + t.id + '"]');
+            if (el) el.setAttribute("d", path(t) || "");
+          }
+        });
+        return true;
+      }
+
+      function buildDetail(key) {
+        const d = detailCache[key];
+        const g = ensureDetailLayer();
+        if (!d || !g || g.querySelector('[data-detail="' + key + '"]')) return;
+        const NS = "http://www.w3.org/2000/svg";
+        const own = document.createElementNS(NS, "g");
+        own.setAttribute("data-detail", key);
+        // A file that arrives after its country was asked for still shows.
+        own.style.display = key === wantDetail ? "" : "none";
+        const add = function (cls, features) {
+          const sub = document.createElementNS(NS, "g");
+          sub.setAttribute("class", cls);
+          (features || []).forEach(function (f) {
+            const el = document.createElementNS(NS, "path");
+            el.__f = f;
+            sub.appendChild(el);
+          });
+          own.appendChild(sub);
+          return sub;
+        };
+        // The country's own outline is already on screen -- it IS the country
+        // path, upgraded above -- so this layer only draws what is inside it:
+        // the province seams, clipped to that same outline. Province borders
+        // are administrative and run out over water (the Wadden Sea belongs
+        // to Fryslan, the Oosterschelde to Zeeland), so unclipped they fill
+        // the estuaries in and swallow the islands. The clip is built from
+        // the same `land` the feature was upgraded from -- one geometry, two
+        // consumers -- and projectDetail's single pass over every path
+        // re-projects the clip with everything else.
+        // ... and it is a MASK rather than a clip because the seams have to
+        // be kept off the water as well as inside the coast. A province
+        // boundary is administrative, and administrative boundaries really do
+        // run through lakes -- Flevoland's share of the IJsselmeer is drawn
+        // down the middle of it in every cadastral map. No atlas draws that
+        // line, because the water surface is not divided to the eye, and ours
+        // did: a seam straight across the IJsselmeer, visible through lake
+        // fill that stops at 0.9. Raising that fill to 1 would have covered
+        // the line without making it wrong any less, so instead the water is
+        // punched out of the mask: white land, black lakes, and the seam is
+        // not drawn over water at all. Same geometry the lake layer draws, so
+        // the two can never disagree about where the water is.
+        const landFeatures = d.land && d.land.features;
+        const lakeFeatures = (d.lakes && d.lakes.features) || [];
+        if (landFeatures && landFeatures.length) {
+          const mask = document.createElementNS(NS, "mask");
+          mask.setAttribute("id", "geo-land-" + key);
+          landFeatures.forEach(function (f) {
+            const el = document.createElementNS(NS, "path");
+            el.__f = f;
+            el.setAttribute("fill", "#fff");
+            mask.appendChild(el);
+          });
+          lakeFeatures.forEach(function (f) {
+            const el = document.createElementNS(NS, "path");
+            el.__f = f;
+            el.setAttribute("fill", "#000");
+            mask.appendChild(el);
+          });
+          own.appendChild(mask);
+        }
+        // Fill and seam are drawn as two layers because only one of them may
+        // be masked. Masking the whole group punched the province fill out
+        // over the lake as well, and the 0.9 lake fill then let whatever sits
+        // underneath read through it. So the fill stays whole and unmasked,
+        // and only the seam -- the administrative line -- is kept off the
+        // water.
+        const provinces = add("geo-provinces", d.provinces && d.provinces.features);
+        const seams = add("geo-province-seams", d.provinces && d.provinces.features);
+        if (landFeatures && landFeatures.length) seams.setAttribute("mask", "url(#geo-land-" + key + ")");
+        add("geo-lakes", lakeFeatures);
+        add("geo-rivers", d.rivers && d.rivers.features);
+        const cities = document.createElementNS(NS, "g");
+        cities.setAttribute("class", "geo-cities");
+        (d.cities || []).forEach(function (c) {
+          const dot = document.createElementNS(NS, "circle");
+          dot.setAttribute("r", "1.6");
+          dot.__ll = c.lonlat;
+          const label = document.createElementNS(NS, "text");
+          label.textContent = c.name;
+          label.__ll = c.lonlat;
+          cities.appendChild(dot);
+          cities.appendChild(label);
+        });
+        own.appendChild(cities);
+        g.appendChild(own);
+        projectDetail();
+      }
+      function showCountryDetail(key) {
+        wantDetail = key;
+        const g = ensureDetailLayer();
+        if (!g) return;
+        g.querySelectorAll("g[data-detail]").forEach(function (el) {
+          el.style.display = el.getAttribute("data-detail") === key ? "" : "none";
+        });
+        loadCountryDetail(key);
+      }
+      // Re-projected with the countries, so the detail is vector at every zoom.
+      function projectDetail() {
+        if (!detailLayer || !projection) return;
+        const vis = detailLayer.querySelector('g[data-detail]:not([style*="none"])');
+        if (!vis) return;
+        vis.querySelectorAll("path").forEach(function (el) {
+          if (el.__f) el.setAttribute("d", path(el.__f) || "");
+        });
+        vis.querySelectorAll("circle, text").forEach(function (el) {
+          if (!el.__ll) return;
+          const q = projection(el.__ll);
+          if (!q) return;
+          if (el.tagName === "circle") { el.setAttribute("cx", q[0].toFixed(1)); el.setAttribute("cy", q[1].toFixed(1)); }
+          else { el.setAttribute("x", (q[0] + 4).toFixed(1)); el.setAttribute("y", (q[1] + 3).toFixed(1)); }
+        });
+      }
+
+      // A cache of the world view's projected paths was tried here and taken
+      // out: it mis-rendered the map (clicks inside Thailand resolving to
+      // Russia) because a cached string can outlive the selection and the
+      // projection it was built for, and the saving was never measured.
       function refreshCountryPaths() {
         if (!countrySelection) return;
         countrySelection.attr("d", path);
+        projectWater(false);
+        projectLineLayers(false);
+        projectDetail();
         pathsStale = false;
+      }
+      // The same thing for a moving camera, for the countries the reader can
+      // actually see. A country's geographic box is projected (four points)
+      // and tested against the viewport; only the survivors have their path
+      // rebuilt. At the world view that is all of them and the camera is
+      // barely moving; at close range it is a handful, which is where the
+      // camera is quickest.
+      // One lon/lat box per country, computed once per geometry. The clip is
+      // rebuilt on every commit, and at close range most of the world is off
+      // screen -- but proving that with geoPath.bounds() costs more than the
+      // clip it saves (measured 5-13ms), because bounds() projects every
+      // vertex. A cached geographic box turns the same test into a handful of
+      // comparisons. Recomputed whenever a feature's geometry changes tier.
+      function cacheFeatureBox(f) {
+        if (!f || !f.geometry) return;
+        try { f.__b = d3.geoBounds(f); } catch (e) { f.__b = null; }
+        let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+        const walk = function (a) {
+          if (typeof a[0] === "number") {
+            if (a[0] < x0) x0 = a[0];
+            if (a[0] > x1) x1 = a[0];
+            if (a[1] < y0) y0 = a[1];
+            if (a[1] > y1) y1 = a[1];
+            return;
+          }
+          for (let i = 0; i < a.length; i++) walk(a[i]);
+        };
+        walk(f.geometry.coordinates);
+        f.__bbox = [x0, y0, x1, y1];
+      }
+
+      function refreshVisibleCountryPaths() {
+        if (!countrySelection || !projection) return;
+        const w = window.innerWidth, h = window.innerHeight;
+        const b = bleedOf(w, h);
+        const m = 80;                       // margin, in viewport px
+        countrySelection.attr("d", function (d) {
+          const bb = d && d.__b;
+          if (!bb) return path(d);
+          const xs = [], ys = [];
+          for (let i = 0; i < 4; i++) {
+            const lon = i < 2 ? bb[0][0] : bb[1][0];
+            const lat = i % 2 ? bb[0][1] : bb[1][1];
+            const q = projection([lon, lat]);
+            if (!q) return path(d);
+            xs.push(q[0] - b.bx); ys.push(q[1] - b.by);
+          }
+          const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+          const y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+          if (x1 < -m || x0 > w + m || y1 < -m || y0 > h + m) {
+            return this.getAttribute("d");   // off screen: leave it stale
+          }
+          return path(d);
+        });
+        projectWater(true);
+        projectLineLayers(true);
+        projectDetail();
+        pathsStale = true;                   // the off-screen ones still are
       }
 
       function clearHover() {
@@ -7401,6 +8573,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
 
       function applyHover(feature, clientX, clientY) {
         if (mapHiddenForTour || !countrySelection) return;
+        if (tooltipEl && tooltipEl.classList.contains("is-note")) return;
         if (feature && pathsStale) refreshCountryPaths();
         const key = feature ? countryKey(feature) : "";
         if (key !== hoveredKey) {
@@ -7451,9 +8624,13 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
             clearHover();
             return;
           }
-          const lonlat = clientToLonLat(p.x, p.y);
-          const feature = lonlat ? featureForPoint(lonlat) : null;
-          applyHover(feature, p.x, p.y);
+          // The EXACT point, not featureNear: the probe around a miss is a
+          // click affordance -- a deliberate, once-per-gesture act. Hover runs
+          // on every rAF the pointer moves in, and over open ocean every one
+          // of those misses, so the probe turned one geoContains sweep over
+          // 177 countries into twenty-five. That is the lag.
+          const ll = clientToLonLat(p.x, p.y);
+          applyHover(ll ? featureForPoint(ll) : null, p.x, p.y);
         });
       }
 
@@ -7466,6 +8643,72 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
 
       function onPointerLeave() {
         clearHover();
+      }
+
+      // The geography IS the interface: a click is resolved against the same
+      // country features the map draws -- the same objects the fill, the
+      // border, the admin-1 clip and the spotlight hole come from -- not
+      // against an invisible shape laid over them. The cinematic registers
+      // what to do with the result; this only reports which country was hit.
+      let onCountryPick = null;
+      let pickPrefers = null;          // "this country is somewhere you can go"
+      function onMapClick(e) {
+        // Not gated on pickPaused: that flag stops HOVER picking during a
+        // flight, because hovering costs two forced layouts and a repaint
+        // inside the moving camera layer. A click is a deliberate act and
+        // costs one geoContains sweep -- and swallowing it meant a country
+        // clicked while the camera was still moving simply vanished.
+        if (!projection || mapHiddenForTour || !onCountryPick) return;
+        if (e.button != null && e.button !== 0) return;
+        if (pointerIsOverContent(e.clientX, e.clientY)) return;
+        const f = featureNear(e.clientX, e.clientY);
+        if (f) onCountryPick(f, e.clientX, e.clientY);
+      }
+      // The exact point first, then a short probe around it. At the world view
+      // the Netherlands is fifteen pixels across and its antialiased fill is
+      // wider than the polygon underneath, so a click that looks dead centre
+      // can land just offshore: measured at 2 in 20, and a miss produced
+      // nothing at all -- no flight, no note, no feedback of any kind. The
+      // probe only runs when the exact test has failed, so a click that hits
+      // something is unaffected.
+      function featureNear(x, y) {
+        const at = function (px, py) {
+          const ll = clientToLonLat(px, py);
+          return ll ? featureForPoint(ll) : null;
+        };
+        const f = at(x, y);
+        if (f && (!pickPrefers || pickPrefers(f))) return f;
+        // Nothing under the point, or something the reader cannot travel to
+        // while a place they CAN is a few pixels away. The destinations are
+        // few and come from the tour data, so preferring one inside the probe
+        // radius is a targeting aid, not a rule about which country is where.
+        const R = [3, 6, 9];
+        for (let i = 0; i < R.length; i++) {
+          for (let k = 0; k < 8; k++) {
+            const a = k * Math.PI / 4;
+            const g = at(x + Math.cos(a) * R[i], y + Math.sin(a) * R[i]);
+            if (g && (!pickPrefers || pickPrefers(g))) return g;
+          }
+        }
+        return f;                       // whatever was actually under the point
+      }
+      // A country with nothing to visit still answers the click: the same
+      // tooltip the hover uses, held at the point for long enough to read.
+      let noteTimer = 0;
+      function flashNote(text, x, y) {
+        if (!tooltipEl) return;
+        clearHover();
+        tooltipEl.textContent = text;
+        tooltipEl.style.left = x + 15 + "px";
+        tooltipEl.style.top = y + 15 + "px";
+        tooltipEl.classList.add("visible", "is-note");
+        tooltipEl.setAttribute("aria-hidden", "false");
+        clearTimeout(noteTimer);
+        noteTimer = setTimeout(function () {
+          tooltipEl.classList.remove("visible", "is-note");
+          tooltipEl.textContent = "";
+          tooltipEl.setAttribute("aria-hidden", "true");
+        }, 2400);
       }
 
       // Current camera on the map, as a multiple of the base scale plus an
@@ -7482,6 +8725,36 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       // Keep the wash covering the whole bled box and its cut-out sitting on
       // Thailand, for whatever camera the map has just been projected at.
       let thailandFeature = null;
+      // Which country the cinematic is flying to: its shape is the wash's
+      // spotlight hole and its path wears .is-destination (the gold edge, the
+      // hover treatment and the close-range coastline all key off that class,
+      // so none of them name a country). Thailand until the reader picks
+      // another on the map.
+      let destIso = "764";
+      function setDestinationCountry(iso) {
+        destIso = String(iso || "764");
+        const t = TILES[destIso];
+        if (t && t !== TILE) {
+          TILE = t;
+          TILE_LON0 = t.lon0; TILE_LON1 = t.lon1; TILE_LAT0 = t.lat0; TILE_LAT1 = t.lat1;
+          TILE_TONE_CUR = t.tone;
+          tileImg = t.img || null;
+          tileSrc = t.src || null;      // prepared ahead of the leg; see preloadTile
+          if (!t.src) preloadTile(destIso);
+        }
+        thailandFeature = features.filter(function (f) {
+          return String(f.id) === destIso;
+        })[0] || null;
+        if (!mapSvg) return;
+        const prev = mapSvg.querySelector("path.country.is-destination");
+        if (prev) prev.classList.remove("is-destination");
+        thailandPathEl = mapSvg.querySelector('path.country[data-country-id="' + destIso + '"]');
+        if (thailandPathEl) thailandPathEl.classList.add("is-destination");
+        const co = TILES[destIso];
+        showCountryDetail(co ? co.key : null);
+        const cut = document.getElementById("th-spot-cut");
+        if (cut && thailandFeature && path) cut.setAttribute("d", path(thailandFeature) || "");
+      }
       function sizeSpotlight(W, H) {
         const bg = document.getElementById("th-spot-bg");
         const cut = document.getElementById("th-spot-cut");
@@ -7503,10 +8776,35 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         d3.select(mapSvg).attr("viewBox", "0 0 " + W + " " + H);
         if (washSvg) washSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
         if (quick) {
-          if (thailandPathEl && thailandFeature) {
+          // A motion commit re-projects only the destination country and
+          // leaves the other 176 to the camera's CSS transform. With the
+          // satellite terrain that is right and cheap: the terrain carries
+          // the land, the country paths are transparent, and the one path
+          // that is visible at close range (the destination's ink coast) has
+          // to track the redrawn terrain exactly.
+          //
+          // In the illustrated style the paths ARE the land, so re-projecting
+          // one of them while its neighbours ride the transform tears the
+          // destination country away from the map -- measured at up to 290px
+          // of drift across a flight, which is the jumping this used to show.
+          // There, nothing is re-projected mid-flight: the whole map moves as
+          // one under the same transform and the settle commit puts every
+          // path back on the projection at the end.
+          if (ILLUSTRATED) {
+            // The illustrated map IS these paths. Leaving them to the camera's
+            // CSS transform means the browser rasterises the layer once and
+            // scales that bitmap: measured at 177 path writes against 89
+            // transform writes over one flight, i.e. 88 frames of an 8x
+            // upscaled raster, which is the pixelation during the zoom and the
+            // snap back to sharp at the end. Re-project what is on screen
+            // instead -- vector all the way, at every commit.
+            refreshVisibleCountryPaths();
+          } else if (thailandPathEl && thailandFeature) {
+            // With the satellite terrain the paths are transparent; only the
+            // destination's ink coast is visible and has to track the redraw.
             thailandPathEl.setAttribute("d", path(thailandFeature) || "");
+            pathsStale = true;
           }
-          pathsStale = true;
         } else {
           refreshCountryPaths();
         }
@@ -7540,6 +8838,10 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         if (washSvg) d3.select(washSvg).selectAll("*").remove();
         features = [];
         countrySelection = null;
+        detailLayer = null;        // just removed with everything else; the
+        waterLayer = null;         // groups are rebuilt below from what is
+        LINE_LAYERS.forEach(function (L) { lineState[L.key].layer = null; });   // rebuilt below
+                                   // already in detailCache / waterFeatures
         clipCache = null;
 
         projection = d3
@@ -7554,59 +8856,39 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
           .attr("viewBox", "0 0 " + w + " " + h)
           .attr("preserveAspectRatio", "xMidYMid slice");
 
-        Promise.all([
-          d3.json(DATA_URL),
-          // Thailand and the five countries that share its coastline view, at
-          // Natural Earth 1:50m. The world file is 1:110m, the coarsest tier:
-          // all of Thailand is 64 points there, which is 3px per segment at
-          // the world view but about 25px per segment once the camera is in
-          // close -- straight chords across a coastline, which is what made
-          // the silhouette look like a flat polygon. These six carry 3153
-          // points instead of ~300. Only six, because the clip is a union of
-          // landmasses: borders between countries fall inside it and are never
-          // seen, so only the ones whose COASTLINE is on screen need the
-          // detail. Promoting the whole world to 1:50m costs 152ms a commit;
-          // these six cost nothing measurable.
-          d3.json(BORDERS_URL).catch(function () { return null; })
-        ])
-          .then(function (loaded) {
-            const world = loaded[0], fine = loaded[1];
+        d3.json(DATA_URL)
+          .then(function (world) {
             if (myGen !== loadGen) return;
             if (!world || !world.objects || !world.objects.countries) return;
 
             features = topojson.feature(world, world.objects.countries).features;
-            if (fine && fine.features) {
-              const hi = Object.create(null);
-              fine.features.forEach(function (f) { hi[String(f.id)] = f; });
-              features = features.map(function (f) {
-                const up = hi[String(f.id)];
-                if (!up) return f;
-                // keep the original object's identity fields, swap the shape
-                return { type: "Feature", id: f.id, properties: f.properties,
-                         geometry: up.geometry };
-              });
+            // An atlas gives neighbouring countries different tints. topojson
+            // ships the adjacency graph, so this is a greedy colouring over
+            // it rather than a hash that happens to differ most of the time:
+            // a country takes the lowest tint none of its neighbours has.
+            // Deterministic (the topology's own order), so the map looks the
+            // same on every load, and it is computed once.
+            try {
+              const nb = topojson.neighbors(world.objects.countries.geometries);
+              const tint = new Array(features.length).fill(-1);
+              for (let i = 0; i < features.length; i++) {
+                const taken = Object.create(null);
+                (nb[i] || []).forEach(function (j) { if (tint[j] >= 0) taken[tint[j]] = 1; });
+                // Start the search at a rotating offset rather than 0. Greedy
+                // from zero is a valid colouring but a planar map needs only
+                // five, so 79 of 177 countries came out the same tint; walking
+                // the wheel spreads them across the whole palette while the
+                // neighbour constraint still holds. 5 is coprime with 12, so
+                // the offsets cycle through every tint.
+                let t = (i * 5) % TINTS, guard = 0;
+                while (taken[t] && guard++ < TINTS) t = (t + 1) % TINTS;
+                tint[i] = t;
+              }
+              features.forEach(function (f, i) { f.__tint = tint[i]; });
+            } catch (e) {
+              features.forEach(function (f, i) { f.__tint = i % TINTS; });
             }
-            // One lon/lat box per country, computed once. The clip is rebuilt
-            // on every commit, and at close range most of the world is off
-            // screen -- but proving that with geoPath.bounds() costs more than
-            // the clip it saves (measured 5-13ms), because bounds() projects
-            // every vertex. A cached geographic box turns the same test into a
-            // handful of comparisons.
-            features.forEach(function (f) {
-              let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
-              const walk = function (a) {
-                if (typeof a[0] === "number") {
-                  if (a[0] < x0) x0 = a[0];
-                  if (a[0] > x1) x1 = a[0];
-                  if (a[1] < y0) y0 = a[1];
-                  if (a[1] > y1) y1 = a[1];
-                  return;
-                }
-                for (let i = 0; i < a.length; i++) walk(a[i]);
-              };
-              walk(f.geometry.coordinates);
-              f.__bbox = [x0, y0, x1, y1];
-            });
+            features.forEach(cacheFeatureBox);
 
             countrySelection = svg
               .selectAll("path.country")
@@ -7620,7 +8902,24 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
               .attr("data-country-id", function (d) {
                 return d && d.id != null ? String(d.id) : null;
               })
+              .attr("data-tint", function (d) {
+                return d && d.__tint != null ? String(d.__tint) : "0";
+              })
               .attr("d", path);
+
+            // Detail files already in hand are folded in here rather than
+            // when they arrive: whichever fetch wins the race, the country
+            // geometry ends up upgraded once (f.__lod guards it), and the
+            // detail groups are appended AFTER the country paths, which are
+            // opaque -- built before them they would be painted over.
+            ensureWaterLayer();                    // after the countries now
+            LINE_LAYERS.forEach(ensureLineLayer);
+            orderLayers();
+            LINE_LAYERS.forEach(function (L) { if (lineState[L.key].features.length) buildLineLayer(L); });
+            if (waterFeatures.length) setWaterFeatures(waterFeatures);
+            else loadWater("maps/water-110m.json");
+            for (const k in detailCache) { upgradeCountryGeometry(k); buildDetail(k); }
+            if (neighbourTier) setNeighbourTier(neighbourTier);
 
             // The wash and its Thailand-shaped hole. Built once, after the
             // countries so it paints over them; only its geometry is updated
@@ -7639,10 +8938,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
             dim.setAttribute("y", "0");
             dim.setAttribute("mask", "url(#th-spot)");
             (washSvg || mapSvg).appendChild(dim);
-            thailandFeature = features.filter(function (f) {
-              return String(f.id) === "764";
-            })[0] || null;
-            thailandPathEl = mapSvg.querySelector('path.country[data-country-id="764"]');
+            setDestinationCountry(destIso);
 
             return loadTerrainMap();
           })
@@ -7662,7 +8958,54 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         // A settle redraw that turns out to be a no-op still has to put the
         // countries left stale by the motion commits back on the projection.
         syncPaths: function () { if (pathsStale) refreshCountryPaths(); },
+        // Asked for before a leg, never inside one: these upgrade the
+        // country's geometry and the land around it, and a shape must not
+        // change mid-transition.
+        loadDetail: function (key) { loadCountryDetail(key); loadRegionalAssets(); },
+        setNeighbourTier: setNeighbourTier,
         pausePick: pausePick,
+        setPickHandler: function (fn, prefers) {
+          onCountryPick = typeof fn === "function" ? fn : null;
+          pickPrefers = typeof prefers === "function" ? prefers : null;
+        },
+        flashNote: flashNote,
+        // The geographic extent each country is currently drawn from, and
+        // which tier it came from. Diagnostics only -- this is what the
+        // Europe-integrity check reads to prove no country is clipped.
+        geoReport: function () {
+          return features.map(function (f) {
+            let x0 = 180, y0 = 90, x1 = -180, y1 = -90, pts = 0, rings = 0;
+            const walk = function (a) {
+              if (typeof a[0] === "number") {
+                pts++;
+                if (a[0] < x0) x0 = a[0];
+                if (a[0] > x1) x1 = a[0];
+                if (a[1] < y0) y0 = a[1];
+                if (a[1] > y1) y1 = a[1];
+                return;
+              }
+              if (typeof a[0][0] === "number") rings++;
+              for (let i = 0; i < a.length; i++) walk(a[i]);
+            };
+            try { walk(f.geometry.coordinates); } catch (e) { return null; }
+            return { id: String(f.id), rings: rings, pts: pts,
+              bbox: [x0, y0, x1, y1], lod: f.__lod || null, from: f.__lodFrom || null,
+              own: !!f.__lodOwn };
+          }).filter(Boolean);
+        },
+        // What a click at this point would resolve to. Diagnostics only.
+        hitTest: function (x, y) {
+          const f = featureNear(x, y);
+          return f && f.properties ? (f.properties.name || String(f.id)) : null;
+        },
+        // Both languages for a country id, from the same tables the map's own
+        // labels and tooltip use -- so a country picked off the map is named
+        // the same way everywhere, in whichever language is on.
+        labelFor: function (f) {
+          const id = f && f.id != null ? Number(f.id) : NaN;
+          const en = ISO_COUNTRY[id] || (f && f.properties && (f.properties.name || f.properties.NAME)) || "";
+          return en ? { en: en, tr: COUNTRY_NAME_TR[en] || en } : null;
+        },
         getView: function () { return { z: viewZ, tx: viewTx, ty: viewTy }; },
         project: function (lonlat) {
           if (!projection) return null;
@@ -7672,6 +9015,10 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
           return [p[0] - b.bx, p[1] - b.by];
         },
         bleed: function () { return bleedOf(window.innerWidth, window.innerHeight); },
+        setDestination: setDestinationCountry,
+        preloadTile: preloadTile,
+        quality: function () { return mapQuality(); },
+        reportQuality: reportMapQuality,
         getFeature: function (id) {
           for (var i = 0; i < features.length; i++) {
             if (features[i] && String(features[i].id) === String(id)) return features[i];
@@ -7701,6 +9048,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         { passive: true }
       );
 
+      window.addEventListener("click", onMapClick);
       window.addEventListener("mousemove", onPointerMove, { passive: true });
       window.addEventListener("touchmove", onPointerMove, { passive: true });
       window.addEventListener("blur", onPointerLeave);
@@ -8740,7 +10088,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       // functions of camP, so scrolling back up replays the identical
       // animation in reverse. There is no separate reverse path, and there
       // are no scroll stages beyond Thailand.
-      const Z_TH = ZOOM_MAX;
+      const Z_TH = ZOOM_MAX;   // how deep the flight goes (per country below)
 
       // The three stops are presented together on arrival, anchored to their
       // real positions on the map. They are NOT scroll destinations: the
@@ -9245,15 +10593,46 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         return document.documentElement.getAttribute("data-lang") === "en" ? "en" : "tr";
       }
 
+      // One built stage per country: its scenes, route, anchors and cards, in
+      // their own <g> and their own layer div. Built ONCE, ahead of the leg
+      // that needs it -- the country swap mid-flight then only points at
+      // another set of nodes. Rebuilding the DOM inside a frame of the camera
+      // move is what made the Thailand -> Netherlands leg hitch.
+      const STAGE = {};
       function ensureRouteDom() {
-        if (routeDom) return;
+        buildStage(CO.key);
+        useStage(CO.key);
+      }
+      function useStage(key) {
+        const st = STAGE[key];
+        if (!st) return;
+        for (const k in STAGE) {
+          const on = k === key;
+          STAGE[k].g.style.display = on ? "" : "none";
+          STAGE[k].layer.style.display = on ? "" : "none";
+        }
+        routeDom = st.routeDom;
+        routeLine = st.routeLine;
+        geo = st.geo || geo;
+      }
+      function buildStage(key) {
+        if (STAGE[key]) return STAGE[key];
+        const C = COUNTRIES[key];
         const L = lang();
+        const NS = "http://www.w3.org/2000/svg";
+        if (!routeSvg.querySelector("defs, .dio-defs")) routeSvg.insertAdjacentHTML("beforeend", DIO_DEFS);
+        const g = document.createElementNS(NS, "g");
+        g.setAttribute("data-stage", key);
+        routeSvg.appendChild(g);
         // Route first so the nodes and their connectors draw over it.
-        routeSvg.innerHTML =
+        g.innerHTML =
           DIO_DEFS +
           // Scenes first: the route and the coordinate marks read over them.
-          DESTS.map(function (d) {
-            const planes = DIOS[d.key] || [];
+          C.dests.map(function (d) {
+            const planes = (C.diorama && DIOS[d.key]) || [];
+            // No art for this stop: an empty group keeps the indices lined up
+            // without leaving a contact shadow lying on the map under nothing.
+            if (!planes.length) return '<g class="tz-dio" style="visibility:hidden"></g>';
             return '<g class="tz-dio" style="visibility:hidden">' +
               '<ellipse class="tz-dio__shadow" cx="0" cy="1.6" rx="38" ry="7" ' +
                 'fill="url(#dio-contact)"/>' +
@@ -9277,7 +10656,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
               '<circle class="tz-route-head__core" r="1.45"/>' +
             '</g>' +
           '</g>' +
-          DESTS.map(function () {
+          C.dests.map(function () {
             return '<g class="tz-anchor">' +
               '<path class="tz-leader" pathLength="1"/>' +
               '<circle class="tz-dot-ring"/>' +
@@ -9292,21 +10671,25 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
           destLayer.id = "th-dest-layer";
           // NOT aria-hidden: the cards are real buttons, reachable by keyboard.
           document.body.appendChild(destLayer);
+          attachCardClicks();
         }
-        destLayer.innerHTML = DESTS.map(function (d) { return destCardHtml(d, L, "tz-card"); }).join("");
+        const layer = document.createElement("div");
+        layer.setAttribute("data-stage", key);
+        layer.innerHTML = C.dests.map(function (d) { return destCardHtml(d, L, "tz-card"); }).join("");
+        destLayer.appendChild(layer);
 
-        const groups = routeSvg.querySelectorAll(".tz-anchor");
-        const cards = destLayer.querySelectorAll(".tz-card");
-        const dios = routeSvg.querySelectorAll(".tz-dio");
-        routeLine = {
-          lift: routeSvg.querySelector(".tz-route__lift"),
-          halo: routeSvg.querySelector(".tz-route__halo"),
-          core: routeSvg.querySelector(".tz-route__core"),
-          comet: routeSvg.querySelector(".tz-route__comet"),
-          head: routeSvg.querySelector(".tz-route-head"),
+        const groups = g.querySelectorAll(".tz-anchor");
+        const cards = layer.querySelectorAll(".tz-card");
+        const dios = g.querySelectorAll(".tz-dio");
+        const line = {
+          lift: g.querySelector(".tz-route__lift"),
+          halo: g.querySelector(".tz-route__halo"),
+          core: g.querySelector(".tz-route__core"),
+          comet: g.querySelector(".tz-route__comet"),
+          head: g.querySelector(".tz-route-head"),
           drift: false
         };
-        routeDom = DESTS.map(function (d, i) {
+        const dom = C.dests.map(function (d, i) {
           const dio = dios[i];
           return {
             leader: groups[i].querySelector(".tz-leader"),
@@ -9315,7 +10698,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
             dot: groups[i].querySelector(".tz-dot"),
             card: cards[i],
             bar: cards[i].querySelector(".tz-ring__bar"),
-            dio: dio ? {
+            dio: (dio && dio.childElementCount) ? {
               g: dio,
               planes: [].slice.call(dio.querySelectorAll(".tz-dio__p")),
               glow: dio.querySelector(".tz-dio__glow"),
@@ -9325,11 +10708,16 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
           };
         });
 
-        // --- Progress ring ------------------------------------------------
-        // One delegated listener for all three cards, and two variables of
-        // state that live with this layer. A click starts the ring; the reveal
-        // is fired by a timer of the same length rather than transitionend,
-        // which never arrives if the tab is throttled mid-sweep.
+        STAGE[key] = { g: g, layer: layer, routeDom: dom, routeLine: line, geo: null };
+        return STAGE[key];
+      }
+
+      // --- Progress ring --------------------------------------------------
+      // One delegated listener for every card of every stage, and two
+      // variables of state that live with the layer. A click starts the ring;
+      // the reveal is fired by a timer of the same length rather than
+      // transitionend, which never arrives if the tab is throttled mid-sweep.
+      function attachCardClicks() {
         destLayer.addEventListener("click", function (e) {
           const btn = e.target.closest(".tz-card");
           if (!btn) return;
@@ -9339,7 +10727,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
           // arrived, but a synthetic click ignores that. Never act on a card
           // the reader cannot actually see.
           if (parseFloat(btn.style.opacity || "0") < 0.9) return;
-          const key = DESTS[i].key;
+          const key = CO.dests[i].key;
           if (openKey === key || loadingKey === key) { closeCards(); return; }
           closeCards();
           loadingKey = key;
@@ -9378,13 +10766,13 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
 
       // Record each stop's position on the *base* (un-zoomed) map, so it can be
       // placed under any camera without asking the projection again.
-      function measureCities() {
+      function measureCities(key) {
         const api = window.__gezMap;
         if (!api || !api.project || !api.getView) return;
         ensureRouteDom();
         const w = window.innerWidth, h = window.innerHeight;
         const v = api.getView();
-        DESTS.forEach(function (d) {
+        (COUNTRIES[key || CO.key]).dests.forEach(function (d) {
           const p = api.project(d.lonlat);
           if (!p || !isFinite(p[0]) || !isFinite(p[1])) { d.base = null; return; }
           d.base = {
@@ -9498,11 +10886,22 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         // than on a threshold typed out separately -- and because q is a pure
         // function of tv, scrolling back out runs the identical curve in
         // reverse with nothing to un-wind.
-        routeArrive = [0, 0, 0];
-        if (routeLine) {
-          const pts = DESTS.map(function (d) {
+        routeArrive = CO.dests.map(function () { return 0; });
+        if (routeLine && !CO.route) {
+          // A country with no route drawn between its stops: the whole group
+          // stays hidden and every stop counts as reached, so the cards and
+          // their leaders come in on their own schedule exactly as they do
+          // with a route (routeArrive is what gates them).
+          routeArrive = CO.dests.map(function () { return 1; });
+          routeLine.lift.style.opacity = "0";
+          routeLine.halo.style.opacity = "0";
+          routeLine.core.style.opacity = "0";
+          routeLine.comet.style.opacity = "0";
+          routeLine.head.style.opacity = "0";
+        } else if (routeLine) {
+          const pts = CO.route ? CO.dests.map(function (d) {
             return d.base ? screenOf(want, d.base) : null;
-          });
+          }) : [];
           if (pts.every(Boolean)) {
             const path = routePath(pts);
             const lens = path.segs.map(segLength);
@@ -9572,7 +10971,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         const plant = clamp01(
           (want.z - DIO_PLANT_IN) / (DIO_PLANT_FULL - DIO_PLANT_IN));
 
-        DESTS.forEach(function (d, i) {
+        CO.dests.forEach(function (d, i) {
           const n = routeDom[i];
           if (!d.base) { n.card.style.opacity = "0"; return; }
           const at = screenOf(want, d.base);
@@ -9678,9 +11077,15 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         if ((openKey || loadingKey) && tv < CARD_FROM) closeCards();
       }
 
-      function measure() {
-        const src = document.querySelector('#world-map path.country[data-country-id="764"]');
+      function measure(key) {
+        const C = COUNTRIES[key || CO.key];
         const api = window.__gezMap;
+        // The camera's framing comes from the country's real projected path,
+        // so the path has to BE the current projection: a motion commit only
+        // rewrites the destination country's, and measuring a stale one aims
+        // the camera at where that country used to be.
+        if (api && api.syncPaths) api.syncPaths();
+        const src = document.querySelector('#world-map path.country[data-country-id="' + C.iso + '"]');
         if (!src || !api || !api.getView) return;
         let bbox;
         try { bbox = src.getBBox(); } catch (e) { return; }
@@ -9696,18 +11101,32 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         const baseY = (cyNow - (h / 2 + v.ty)) / v.z + h / 2;
 
         const wide = w >= 760;
-        geo = {
+        const geoFor = {
           bx: baseX, by: baseY,
           targetX: wide ? w * 0.66 : w * 0.5,
           targetY: wide ? h * 0.5 : h * 0.36
         };
+        // How deep to fly. Thailand's 8.0 is the reference: at that zoom its
+        // measured height covers a certain share of the viewport, and every
+        // other country flies to whatever zoom covers the SAME share. Copying
+        // the number instead would frame each country by accident -- at 8.0
+        // the Netherlands, a fifth of Thailand's height, is a blob in the
+        // middle of the screen. Derived from the projection's own bbox, so it
+        // is right at any window size and needs nothing hand-tuned.
+        const hBase = bbox.height / v.z;          // the country's height at zoom 1
+        if (C === COUNTRIES.thailand) FIT = hBase * Z_TH;    // the reference band
+        C.zoomFit = C.zoom || (FIT > 0
+          ? Math.max(1.2, Math.min(64, FIT / hBase))
+          : Z_TH);
+        if (STAGE[C.key]) STAGE[C.key].geo = geoFor;
+        if (C === CO) geo = geoFor;
       }
 
       // The camera path. One leg: world -> Thailand, unchanged.
       function viewFor(progress) {
         const w = window.innerWidth, h = window.innerHeight;
         const u = clamp01(progress);
-        const z = 1 + easeOut(u) * (Z_TH - 1);
+        const z = 1 + easeOut(u) * ((CO.zoomFit || CO.zoom || Z_TH) - 1);
         const panE = easeOut(clamp01(u / PAN_END));
         const tgtX = geo.bx + (geo.targetX - geo.bx) * panE;
         const tgtY = geo.by + (geo.targetY - geo.by) * panE;
@@ -9744,7 +11163,12 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
                (ay - want.z * (h / 2)).toFixed(2) + "px) scale(" + want.z + ")";
       }
 
+      // The framing target: the on-screen height Thailand fills at its 8.0,
+      // in viewport px. Measured once from the real path, then every country
+      // flies to the zoom that fills the same band.
+      let FIT = 0;
       let revealed = false;
+      let lastWant = null;          // the view this frame asked for
 
       // ---- Cinematic camera ------------------------------------------------
       // The wheel does NOT drive the camera. One intentional scroll requests
@@ -9756,10 +11180,21 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       //   1 .. 2  the page itself travels from Thailand to the contact section
       // Both legs are flown by the same state machine, the same easing and the
       // same input rules — the second leg simply moves a different thing.
+      // 0 .. 1  the camera flies from the world view onto the first country
+      // 1 .. 2  it pulls back out to world scale and straight into the second
+      //         (at the midpoint both countries sit at zoom 1 -- the same
+      //         world view -- so the halves join without a seam, and the
+      //         destination swaps while the whole globe is on screen)
+      // 2 .. 3  the page itself travels to the contact section
+      // Three stops, and the middle one is whichever country the reader picked
+      // off the world map. It used to be four, with the countries in a fixed
+      // order -- so reaching the Netherlands meant flying through Thailand,
+      // and adding a third country would have meant a fourth stop. The chain
+      // is now generic: the country is data (CO), not a position.
       const SHOTS = [
-        { key: "world",    p: 0, ms: 0 },
-        { key: "thailand", p: 1, ms: 2300 },
-        { key: "contact",  p: 2, ms: 1700 }
+        { key: "world",   p: 0, ms: 0 },
+        { key: "country", p: 1, ms: 2300 },
+        { key: "contact", p: 2, ms: 1700 }
       ];
       const ANTICIPATION = 110;   // ms of held breath before the camera moves
       const SHOT_MS = 2300;       // default leg length
@@ -9810,7 +11245,10 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       let phase = 0;              // which stop we are parked on
       let cooldownUntil = 0;      // no new shot before this timestamp
       let shot = null;            // { fromP, toP, startAt, dir }
-      let camP = 0;               // the camera's own position, 0..1
+      let camP = 0;               // the camera's own position, 0..2
+      // Whether a country is on the timeline at all. Set by clicking one,
+      // cleared when the camera lands back at the world view -- see camViewOf.
+      let countryEntered = false;
       let lastWheelAt = 0;
       let lastWheelDir = 0;       // sign of the last wheel event that counted
       let armed = true;           // false until the wheel goes quiet or turns
@@ -9838,6 +11276,13 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       // settle. timeOf() below inverts THIS curve; the two must be changed
       // together or every reveal threshold silently desyncs.
       const shotEase = easeInOutPower4;
+      // Country to country. The leg folds through the world view at its
+      // midpoint (camViewOf), so easing it as ONE move sends the camera
+      // through that view at its fastest -- the reader sees Europe swing past
+      // at zoom 5, never the world. Easing each half instead makes the camera
+      // settle into the world view and set off again from it: out of the
+      // first country, a beat at world scale, into the second. Same easing
+      // family, same feel, applied twice.
       // The point on the timeline that 78% of the world -> Thailand leg lands
       // on. Testing camP rather than the tween's own t is what makes the cards
       // reverse for free: it holds however the camera got there.
@@ -9957,10 +11402,16 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         // ramp below is a function of this number. Contact therefore ends on
         // the same full world map the reader started from. Folding rather
         // than branching is also what keeps it exactly reversible.
-        const camView = camP < 1 ? camP : 2 - camP;
-        applyPageScroll(camP > 1 ? camP - 1 : 0, !!shot);
+        // How deep into a country view the camera is. It rises to 1 on
+        // arrival, dips to 0 at the midpoint of a country-to-country leg (the
+        // world view) and rises again, then falls back to 0 as the page
+        // travels to contact. One expression, so everything derived from it
+        // reverses for free.
+        const camView = camViewOf(camP);
+        applyPageScroll(contactFrac(camP), !!shot);
 
         const want = viewFor(camView);
+        lastWant = want;              // read-only, for __gezNav.view
         const base = want;
 
         const now = performance.now();
@@ -10012,6 +11463,17 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         // three consumers (#th-dim, the terrain canvas, Thailand's path) live
         // inside this layer's 184 elements, so scoping the write costs 0.86ms
         // and leaves the cards' style untouched.
+        // How deep into the country view the camera is, 0..1, for the
+        // geographic detail layers to fade in against. The map reads this; it
+        // never writes to the camera.
+        setVar("--geo", camView.toFixed(3));
+        // How magnified the land is, 1 at the world view up to the country's
+        // flight zoom. The border between two countries is a line in viewport
+        // pixels while the land under it is scaled by this -- at the world
+        // view 0.6px is a clear edge on a 15px country, at the Netherlands'
+        // 26.6x it is 0.06% of a 1000px one, which is the flat Europe. The
+        // stroke follows the magnification; nothing else reads it.
+        setVar("--mag", (want && want.z > 0 ? want.z : 1).toFixed(2));
         setVar("--th-dim", dim.toFixed(3));
         setVar("--th-boost", lift.toFixed(3));
         setVar("--th-lift", lift.toFixed(3));
@@ -10064,16 +11526,193 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         if (phase < 0) phase = 0;
         // The exact landing offset: applyPageScroll only writes for a flying
         // shot, and this one has just stopped flying.
-        applyPageScroll(camP > 1 ? camP - 1 : 0, true);
+        applyPageScroll(contactFrac(camP), true);
         render(true);
         // A multi-stop request (goTo) continues leg by leg on the same
         // timeline; a wheel in the meantime simply takes over.
-        if (goal != null && phase !== goal) { const d = goal > phase ? 1 : -1; cooldownUntil = 0; requestShot(d); }
+        if (goal != null && phase !== goal) { const d = goal > phase ? 1 : -1; cooldownUntil = 0; requestShot(d, true); }
         else goal = null;
+        // Back at the world view nothing is selected any more. Clearing it
+        // here rather than on the way out means the country is remembered for
+        // the whole of the country <-> contact leg, and only there.
+        if (phase === 0) clearActiveCountry();
+        logNav("landed");
       }
 
       // Ask for the next (or previous) stop on the master timeline.
-      function requestShot(dir) {
+      // Switching the destination country. Only from the world view and only
+      // while nothing is in flight: the camera's framing, the stage's DOM and
+      // the page leg are all derived from CO, so changing it mid-shot would
+      // move the target under a tween that is already running. From the world
+      // view there is nothing to unwind -- re-measure, rebuild the stage for
+      // the new country, and the very same timeline flies there.
+      let qualityReported = false;
+      function prepareAll() {
+        for (const k in COUNTRIES) prepareCountry(k);
+        useStage(CO.key);
+        const api = window.__gezMap;
+        // The map reports a click; pickCountry decides what it means.
+        if (api && api.setPickHandler) {
+          api.setPickHandler(pickCountry, function (f) {
+            const C = f && f.id != null ? byIso[String(f.id)] : null;
+            return !!(C && hasTour(C));
+          });
+        }
+        // Once every country has been measured its flight zoom is known, so
+        // the close-up each one needs can be checked against what it ships.
+        if (!qualityReported && api && api.reportQuality) { qualityReported = true; api.reportQuality(); }
+      }
+      // Everything a country costs, paid before the camera needs it: its
+      // stage DOM, its measurements and its close-up texture. Idempotent, so
+      // calling it again is free. Called at load and when a leg towards that
+      // country is REQUESTED -- never inside the leg.
+      function prepareCountry(key) {
+        const C = COUNTRIES[key];
+        if (!C || dormant()) return;
+        buildStage(key);
+        measure(key);
+        measureCities(key);
+        const api = window.__gezMap;
+        if (api && api.loadDetail) api.loadDetail(key);
+        if (api && api.preloadTile && C.closeup) api.preloadTile(C.iso);
+      }
+      // A detail file replaces its country's geometry with a finer tier of
+      // the same country, which moves its projected bbox -- so the framing
+      // derived from that bbox is re-read. Fires once per country, at load.
+      document.addEventListener("gez:geometry", function (e) {
+        const key = e && e.detail;
+        if (key && COUNTRIES[key]) prepareCountry(key);
+      });
+      // The chain decides the country: world -> Thailand -> Netherlands ->
+      // contact. Called every frame with the country that owns the half-leg
+      // the camera is in; it does nothing until that changes, which only
+      // happens at zoom 1 in the middle of a country-to-country leg. By then
+      // the other stage is built and measured, so this is a pointer swap and
+      // a display toggle -- no DOM built, no layout read, inside the flight.
+      function setActiveCountry(key) {
+        const next = COUNTRIES[key];
+        if (!next || next === CO || dormant()) return false;
+        if (!STAGE[key] || !STAGE[key].geo) prepareCountry(key);
+        CO = next;
+        document.body.setAttribute("data-country", CO.key);
+        document.body.classList.toggle("no-tour", !CO.tours);
+        const api = window.__gezMap;
+        if (api && api.setDestination) api.setDestination(CO.iso);
+        closeCards();
+        useStage(key);
+        setCountryHeading();
+        return true;
+      }
+      // A country the reader picked that the site has no tour for is still a
+      // destination: it gets an entry built from the map's own feature, so
+      // everything downstream -- the stage, the framing, the heading, the
+      // close-up -- reads it exactly like Thailand's. The only difference is
+      // that `dests` is empty, which is what the panel reports.
+      // The placeholder card names whichever country has no tour, in whichever
+      // language is on -- it carries both, so the existing i18n switch keeps
+      // working without knowing this happened.
+      function setCountryHeading() {
+        const el = document.getElementById("no-tour-country");
+        if (!el || !CO || !CO.label) return;
+        el.setAttribute("data-tr", CO.label.tr || CO.label.en || "");
+        el.setAttribute("data-en", CO.label.en || CO.label.tr || "");
+        el.textContent = (lang() === "en" ? CO.label.en : CO.label.tr) || CO.label.en || "";
+      }
+      // Every country the site can actually travel to, by ISO code. Built from
+      // COUNTRIES itself, so tour availability has one source.
+      const byIso = (function () {
+        const m = {};
+        for (const k in COUNTRIES) m[String(COUNTRIES[k].iso)] = COUNTRIES[k];
+        return m;
+      })();
+      function countryFor(feature) {
+        const iso = String(feature && feature.id != null ? feature.id : "");
+        if (!iso) return null;
+        for (const k in COUNTRIES) if (COUNTRIES[k].iso === iso) return COUNTRIES[k];
+        const key = "iso" + iso;
+        if (!COUNTRIES[key]) {
+          const api = window.__gezMap;
+          const label = (api && api.labelFor && api.labelFor(feature)) || null;
+          if (!label) return null;
+          COUNTRIES[key] = { key: key, iso: iso, label: label,
+                             dests: [], route: false, diorama: false, adhoc: true };
+        }
+        return COUNTRIES[key];
+      }
+      // The map reports which country was clicked; the decision is here. Only
+      // from the world view, and only when the camera is still -- a pick
+      // mid-flight would fight the shot that is already running.
+      function pickCountry(feature, x, y) {
+        const name = feature && feature.properties && feature.properties.name;
+        if (dormant() || shot || camP > 0.001) {
+          logNav("pick refused", { country: name,
+            why: dormant() ? "dormant" : shot ? "a shot is already flying" : "not at the world view" });
+          return false;
+        }
+        const C = countryFor(feature);
+        if (!C) { logNav("pick refused", { country: name, why: "no country for that feature" }); return false; }
+        const api = window.__gezMap;
+        // Availability is the tour data itself, not a list of names: a country
+        // has a tour when it has destinations. Nothing to visit, nothing to
+        // fly to -- the camera stays where it is and the map says so.
+        if (!hasTour(C)) {
+          if (api && api.flashNote) {
+            api.flashNote(lang() === "en" ? "No tours available here"
+                                          : "Şu anda bu ülkede tur yok", x, y);
+          }
+          logNav("pick: no tour", { country: C.key });
+          return false;
+        }
+        logNav("pick", { country: C.key });
+        countryEntered = true;          // the country stop joins the timeline
+        setActiveCountry(C.key);
+        prepareCountry(C.key);
+        // Its neighbours are clipped to its window, so they are only valid
+        // while it is the country on screen (see setNeighbourTier).
+        if (api && api.setNeighbourTier) api.setNeighbourTier(C.key);
+        return goTo("country");
+      }
+      function hasTour(C) { return !!(C && C.dests && C.dests.length); }
+      // No country is selected at the world view. CO still points at the
+      // default so everything that reads it keeps working; what is cleared is
+      // the selection the reader made -- the body flag, the card state and the
+      // map's own highlight.
+      function clearActiveCountry() {
+        countryEntered = false;         // and leaves it again at the world view
+        document.body.classList.remove("no-tour");
+        const mapApi = window.__gezMap;
+        if (mapApi && mapApi.setNeighbourTier) mapApi.setNeighbourTier(null);
+        if (CO === DEFAULT_COUNTRY) return;
+        setActiveCountry(DEFAULT_COUNTRY.key);
+      }
+      // Home, from anywhere: the logo lands the reader back at the opening
+      // world view on the same timeline the wheel uses. No reload, no second
+      // controller -- goTo walks the stops it has to.
+      function goHome() {
+        if (dormant()) return false;
+        closeCards();
+        return goTo("world");
+      }
+      document.body.setAttribute("data-country", CO.key);
+      // `explicit` marks a navigation the reader asked for by name -- a click
+      // on a country, the logo, the contact hint. A wheel is not one of those,
+      // and a wheel at the world view has nowhere to go: the only way into a
+      // country is to click it on the map. Guarded here rather than in the
+      // wheel handler so there is still one authority over what moves.
+      // The stop a gesture lands on, which is not always the adjacent index:
+      // with no country entered, the country stop is not on the timeline at
+      // all and the world view's neighbour in both directions is contact.
+      function stopAfter(from, dir) {
+        let i = from + dir;
+        if (i === 1 && !countryEntered) i += dir;
+        return i;
+      }
+      function requestShot(dir, explicit) {
+        // Pay for the stop we are about to fly to before the camera moves.
+        {
+          const to = SHOTS[Math.max(0, Math.min(SHOTS.length - 1, stopAfter(phase, dir > 0 ? 1 : -1)))];
+          if (to && to.key === "country" && CO) prepareCountry(CO.key);
+        }
         const now = performance.now();
         if (shot) {
           // Already moving. Same way: ignore. Opposite way: turn the camera
@@ -10117,16 +11756,20 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
           return true;
         }
         if (now < cooldownUntil) return false;
-        const next = phase + dir;
+        const next = stopAfter(phase, dir);
         if (next < 0 || next >= SHOTS.length) return false;
         // The leg's own length, whichever way it is travelled.
-        const legMs = SHOTS[Math.max(next, phase)].ms || SHOT_MS;
+        const leg = SHOTS[Math.max(next, phase)];
+        const legMs = leg.ms || SHOT_MS;
         shot = {
           fromP: camP,
           toP: SHOTS[next].p,
           fromIdx: phase,
           toIdx: next,
           ms: legMs,
+          // A leg with its own easing keeps it in both directions: the way
+          // back out of the Netherlands is the same move reversed.
+          ease: leg.ease || null,
           startAt: now + ANTICIPATION
         };
         measureContact();
@@ -10204,7 +11847,8 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
 
         armed = false;                      // one shot per intentional gesture
         goal = null;                        // the reader's hand beats any goTo
-        requestShot(dir);
+        const took = requestShot(dir);
+        logNav(took ? "wheel" : "wheel ignored", { dir: dir });
       }
 
       // Touch: same rule, one swipe = one shot. dy > 0 is a swipe up, i.e.
@@ -10222,7 +11866,8 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         if (Math.abs(dy) < 24) return;
         touchY = y;
         goal = null;
-        requestShot(dy > 0 ? 1 : -1);
+        const took = requestShot(dy > 0 ? 1 : -1);
+        logNav(took ? "swipe" : "swipe ignored", { dir: dy > 0 ? 1 : -1 });
       }
       function onTouchEnd() { touchY = null; }
 
@@ -10248,8 +11893,28 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       // only the overlay fade. It used to re-arm the previous shot from here,
       // which fired on the way down as well and yanked the camera backwards.
       // The page offset the master timeline stands for.
+      // The country stop only exists once a country has been entered, and it
+      // is entered by CLICKING one -- never by scrolling. So the timeline has
+      // two shapes, and `countryEntered` is the only thing that chooses:
+      //
+      //   no country   world 0 .............. contact 2   camera holds at the
+      //                                                   world view, page scrolls
+      //   a country    world 0 ... country 1 ... contact 2
+      //
+      // Scrolling down from the main page therefore goes straight to contact
+      // with no country in between, while a country that WAS entered keeps its
+      // own leg out to contact and back. One master progress either way, so
+      // everything derived from it still reverses for free.
+      function camViewOf(p) {
+        if (!countryEntered) return 0;
+        return p <= 1 ? clamp01(p) : clamp01(2 - p);
+      }
+      // The share of the contact leg the page has travelled, 0..1.
+      function contactFrac(p) {
+        return countryEntered ? clamp01(p - 1) : clamp01(p / 2);
+      }
       function pageYOf(p) {
-        return Math.round(clamp01(p - 1) * (contactY || 0));
+        return Math.round(contactFrac(p) * (contactY || 0));
       }
 
       function onScroll() {
@@ -10269,9 +11934,9 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         if (shot || dormant()) return;
         if (!contactY) measureContact();
         if (!(contactY > 0) || y === pageYOf(camP)) return;
-        camP = 1 + clamp01(y / contactY);
+        camP = countryEntered ? 1 + clamp01(y / contactY) : 2 * clamp01(y / contactY);
         lastPageY = y;
-        phase = camP >= 1.5 ? SHOTS.length - 1 : 1;
+        phase = camP >= (countryEntered ? 1.5 : 1) ? SHOTS.length - 1 : countryEntered ? 1 : 0;
         render(false);
         clearTimeout(settleTimer);
         settleTimer = setTimeout(function () { render(true); }, SETTLE_MS);
@@ -10341,14 +12006,14 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
 
       function onMapReady() {
         setCamTransform("none");
-        measureCities();
+        for (const k in COUNTRIES) measureCities(k);
         // measure() takes a getBBox off the SVG whose 177 country paths setView
         // has just rewritten, so it flushes a full SVG layout: 6-11ms a commit,
         // 52-89ms over one leg. What it recovers -- Thailand's centre on the
         // un-zoomed map -- is a geographic constant, and re-deriving it from a
         // freshly re-simplified path also let viewFor()'s own target drift
         // between commits mid-flight. Take it when the camera is parked.
-        if (commitMode !== "motion") measure();
+        if (commitMode !== "motion") for (const k in COUNTRIES) measure(k);
         render(!looping);
       }
 
@@ -10358,10 +12023,10 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         stageBottomDoc = -1;
         setScrollLock(!dormant());
         if (dormant()) return;
-        measure(); measureCities();
+        prepareAll();          // both countries: the viewport moved
         measureContact();
-        if (geo) commitView(viewFor(camP < 1 ? camP : 1), "force");
-        applyPageScroll(camP > 1 ? camP - 1 : 0, true);
+        if (geo) commitView(viewFor(camViewOf(camP)), "force");
+        applyPageScroll(contactFrac(camP), true);
         render(true);
       }
 
@@ -10373,8 +12038,27 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         if (idx < 0 || dormant()) return false;
         if (idx === phase && !shot) return true;
         goal = idx;
-        if (!shot) { cooldownUntil = 0; requestShot(idx > phase ? 1 : -1); }
+        if (!shot) { cooldownUntil = 0; requestShot(idx > phase ? 1 : -1, true); }
         return true;
+      }
+
+      // Navigation-state log. Development only: ?debug=nav turns it on, and
+      // nothing records or prints without it. Every state change and every
+      // REFUSED gesture goes in with its reason, because "nothing happened"
+      // is the hardest thing to debug from a description.
+      const NAVLOG = (function () {
+        try { return /[?&]debug=nav\b/.test(location.search); } catch (e) { return false; }
+      })();
+      const navLog = [];
+      function logNav(what, info) {
+        if (!NAVLOG) return;
+        const row = { t: Math.round(performance.now()), what: what,
+                      p: +camP.toFixed(3), phase: phase, state: navState(),
+                      country: CO ? CO.key : null, flying: !!shot };
+        if (info) for (const k in info) row[k] = info[k];
+        navLog.push(row);
+        if (navLog.length > 400) navLog.shift();
+        console.log("[nav] " + what, JSON.stringify(row));
       }
 
       // Read-only master state for everything else on the page. Visual code
@@ -10383,12 +12067,20 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       const navSubscribers = [];
       function navState() {
         if (camP <= 0) return "WORLD";
-        if (camP === 1) return "THAILAND";
         if (camP >= 2) return "CONTACT";
-        return camP < 1 ? "THAILAND_TRANSITION" : "CONTACT_TRANSITION";
+        if (!countryEntered) return "CONTACT_TRANSITION";
+        if (camP === 1) return "COUNTRY";
+        return camP < 1 ? "COUNTRY_TRANSITION" : "CONTACT_TRANSITION";
       }
       window.__gezNav = Object.freeze({
-        get progress() { return camP; },                       // 0 world .. 1 thailand .. 2 contact
+        get progress() { return camP; },                       // 0 world .. 1 the picked country .. 2 contact
+        // Null unless a country is actually on the timeline: reaching contact
+        // straight from the main page selects nothing, and CO still points at
+        // the default so the rest of the page keeps working.
+        get country() { return countryEntered && camP > 0 ? (CO ? CO.key : null) : null; },
+        get log() { return navLog.slice(); },
+        goHome: goHome,
+        get view() { return lastWant ? { z: lastWant.z, tx: lastWant.tx, ty: lastWant.ty } : null; },
         get target() { return shot ? shot.toP : camP; },
         get direction() { return shot ? (shot.toP > shot.fromP ? 1 : -1) : 0; },
         get state() { return navState(); },
@@ -10409,8 +12101,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       if ("scrollRestoration" in history) history.scrollRestoration = "manual";
       if (window.scrollY > 0) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
       document.addEventListener("gezeceyik-map-ready", onMapReady);
-      measure();
-      measureCities();
+      prepareAll();
       window.addEventListener("wheel", onWheel, { passive: false });
       window.addEventListener("touchstart", onTouchStart, { passive: true });
       window.addEventListener("touchmove", onTouchMove, { passive: false });
@@ -17633,6 +19324,15 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         }
         syncViewFromHash();
         window.scrollTo(0, 0);
+        return;
+      }
+      // Home, from anywhere in the cinematic: back to the opening world view
+      // on the master timeline, with the selection cleared when it lands. No
+      // reload -- the href is only there for a middle-click or a crawler.
+      const nav = window.__gezNav;
+      if (nav && nav.scrollMode === "cinematic" && nav.goHome) {
+        e.preventDefault();
+        nav.goHome();
       }
     });
 

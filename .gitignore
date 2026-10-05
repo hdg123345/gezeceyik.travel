@@ -3,3 +3,7 @@ node_modules/
 .env.local
 .DS_Store
 .claude/
+# Blue Marble source tiles, cached by tools/make-country-tile.mjs (50-120MB each)
+.bmng-cache/
+# Natural Earth sources, cached by tools/make-country-detail.mjs
+.ne-cache/
