@@ -12,7 +12,15 @@
 //              it per country; leave it out and the tile is cut at 240 px/deg)
 //   --width    viewport width to size for (default 1920, the widest common)
 //   --dpr      device pixel ratio to size for (default 2)
-//   --quality  JPEG quality (default 82)
+//   --quality  JPEG quality (default 92)
+//   --px       cut at exactly this many px/degree, overriding --zoom. Use it to
+//              re-cut an existing tile at its shipped resolution (so only the
+//              encoding changes) rather than at whatever the camera now wants.
+//
+// This WRITES maps/<name>.jpg every run -- there is no dry-run. Running it
+// to read one of its warnings replaces the asset as a side effect, and the
+// tone it prints has to be pasted into COUNTRIES or the tile renders with a
+// fit made for a different crop. Check `git status maps/` afterwards.
 //
 // Needs `sharp`: npm i --no-save sharp
 //
@@ -39,7 +47,7 @@ const bounds = (arg("bounds") || "").split(",").map(Number);
 const zoom = Number(arg("zoom", 0));
 const vw = Number(arg("width", 1920));
 const dpr = Number(arg("dpr", 2));
-const quality = Number(arg("quality", 82));
+const quality = Number(arg("quality", 92));
 if (!name || bounds.length !== 4 || bounds.some(Number.isNaN)) {
   console.error("usage: --name <stem> --bounds lon0,lon1,lat0,lat1 [--zoom z] [--width 1920] [--dpr 2] [--quality 82]");
   process.exit(1);
@@ -48,9 +56,37 @@ const [lon0, lon1, lat0, lat1] = bounds;
 
 // What the camera magnifies to at that zoom, in source px per degree.
 const required = zoom ? zoom * (vw / 6.5) * Math.PI / 180 * dpr : PPD;
-const target = Math.min(PPD, Math.ceil(required * 1.05));   // 5% headroom, capped by the source
+const pxArg = Number(arg("px", 0));
+const target = pxArg ? Math.min(PPD, pxArg)
+                     : Math.min(PPD, Math.ceil(required * 1.05));   // 5% headroom, capped by the source
 console.log(`camera needs ${required.toFixed(0)} px/deg at zoom ${zoom || "?"} (${vw}px wide, dpr ${dpr})`);
 console.log(`cutting at ${target} px/deg (source is ${PPD})`);
+// Does this window actually cover what the camera SEES at that zoom?
+// The projection is d3.geoMercator with scale = zoom * (viewportWidth / 6.5),
+// so a viewport of any width spans 6.5 / zoom radians -- the visible longitude
+// span depends ONLY on the zoom, never on the window size:
+//
+//     degrees across the frame = 6.5 * 180 / (zoom * PI) = 372.4 / zoom
+//
+// Bounds drawn around the COUNTRY rather than around the FRAME leave the rest
+// of the picture to fall back on the world texture at 11.4 px/deg, which at a
+// country zoom is magnified about eighteen times. That is not subtle: measured
+// inside the Netherlands view, land under the tile reads 6.5-10.8 of edge
+// energy and London, five degrees outside it, reads 0.34.
+// The camera is not centred on the country either -- the destination panel
+// pushes the map left -- so the frame reaches further west than a symmetric
+// window around the country suggests. Hence the margin below.
+if (zoom) {
+  const frameDeg = 6.5 * 180 / (zoom * Math.PI);
+  const haveDeg = lon1 - lon0;
+  if (haveDeg < frameDeg) {
+    console.warn(`! these bounds span ${haveDeg.toFixed(1)} deg of longitude but zoom ${zoom} frames ${frameDeg.toFixed(1)} deg. ` +
+      `${(100 * (1 - haveDeg / frameDeg)).toFixed(0)}% of the picture will fall back to the world texture (11.4 px/deg). ` +
+      `Widen --bounds to at least ${frameDeg.toFixed(1)} deg, with margin on the side the panel pushes the map toward.`);
+  } else {
+    console.log(`coverage: ${haveDeg.toFixed(1)} deg of longitude against a ${frameDeg.toFixed(1)} deg frame at zoom ${zoom} -- covered`);
+  }
+}
 if (required > PPD) console.warn(`! the source cannot supply ${required.toFixed(0)} px/deg; the crop will be ${(PPD / required).toFixed(2)}x short. Fly this country to a lower zoom, or find a higher-resolution source for it.`);
 
 const quadrant = (lon, lat) => (lat >= 0 ? "1" : "2") &&
@@ -117,6 +153,13 @@ const scaled = target < PPD
 const tone = await fitTone(scaled);
 await mkdir(path.join(ROOT, "maps"), { recursive: true });
 const out = path.join(ROOT, "maps", `${name}.jpg`);
+// 92, not 82. BMNG is the ceiling for these tiles -- 240 px/deg, about 500m
+// per pixel -- so every pixel the encoder throws away is detail that cannot
+// come back from anywhere. Measured on the Netherlands crop against the
+// uncompressed master: q82 kept 5.57 of 7.17 luminance edge energy, q92
+// keeps 7.04, for 0.68MB -> 1.05MB. 4:4:4 matters as much as the quality
+// number: at 4:2:0 the same crop kept only 1.94 of 4.29 CHROMA edge energy,
+// and on satellite terrain the colour variation IS the land's character.
 const info = await sharp(scaled).jpeg({ quality, mozjpeg: true, chromaSubsampling: "4:4:4" }).toFile(out);
 console.log(`\nwrote maps/${path.basename(out)}  ${info.width}x${info.height}  ${(info.size / 1048576).toFixed(2)} MB  ${(info.width / (lon1 - lon0)).toFixed(0)} px/deg\n`);
 console.log(`closeup: { closeupImage: "maps/${name}.jpg", bounds: [${lon0}, ${lon1}, ${lat0}, ${lat1}], px: ${Math.round(info.width / (lon1 - lon0))},

@@ -98,13 +98,13 @@ function serveStatic(req, res) {
 }
 
 const server = http.createServer(async function (req, res) {
+  // Preflight is answered by the handler itself, exactly as it is on Vercel.
+  // This used to reply "Access-Control-Allow-Origin: *" here, which meant dev
+  // and production disagreed about who may call the endpoint -- and dev was
+  // the permissive one, so a CORS mistake could not be caught locally.
   if (req.method === "OPTIONS" && req.url === "/api/booking") {
-    res.writeHead(204, {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type"
-    });
-    res.end();
+    await bookingHandler({ method: "OPTIONS", headers: req.headers, socket: req.socket },
+      createResAdapter(res));
     return;
   }
 
@@ -114,7 +114,10 @@ const server = http.createServer(async function (req, res) {
       // works on the next click without restarting the server.
       require("dotenv").config({ path: ENV_FILE, override: true });
       const raw = await readBody(req);
-      const vercelReq = { method: "POST", body: raw };
+      // Pass the real headers through: the handler reads Origin for CORS and
+      // x-forwarded-for for the rate limit, and a request without them is not
+      // the request Vercel will hand it.
+      const vercelReq = { method: "POST", body: raw, headers: req.headers, socket: req.socket };
       await bookingHandler(vercelReq, createResAdapter(res));
     } catch (err) {
       console.error("Booking API error:", err);

@@ -2,10 +2,60 @@ const nodemailer = require("nodemailer");
 
 const INQUIRY_TO = process.env.INQUIRY_TO || "gezeceyik1travel@gmail.com";
 
-function setCors(res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
+// The site's own origins. The page posts to a RELATIVE /api/booking, so it is
+// same-origin and never needs a CORS header at all -- which is why narrowing
+// this cannot break it. What "*" allowed was any page on the internet driving
+// this endpoint from a visitor's browser, i.e. using it as a mail relay. There
+// are no cookies or credentials here, so "*" leaked nothing; it just handed
+// out the send button.
+const ALLOWED_ORIGINS = [
+  "https://www.gezeceyiktravel.com",
+  "https://gezeceyiktravel.com"
+];
+function originAllowed(origin) {
+  if (!origin) return true;                       // same-origin or non-browser
+  if (ALLOWED_ORIGINS.indexOf(origin) >= 0) return true;
+  // Vercel preview deployments and local development.
+  return /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin) ||
+         /^http:\/\/localhost(:\d+)?$/.test(origin) ||
+         /^http:\/\/127\.0\.0\.1(:\d+)?$/.test(origin);
+}
+function setCors(res, origin) {
+  if (origin) res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+}
+
+// Rate limit. This endpoint sends mail, so the thing worth protecting is the
+// inbox and the Gmail sending quota: without a limit one script can empty both
+// and get the account flagged.
+//
+// ponytail: in-memory, per instance. Serverless means several instances and a
+// cold start wipes the map, so this is a cost-raiser rather than a guarantee --
+// it stops a casual script dead and makes a determined one work for it. The
+// real boundary belongs in front of the function (Vercel WAF / Cloudflare rate
+// limiting); see the audit's manual actions.
+const WINDOW_MS = 10 * 60 * 1000;
+const PER_IP = 5;                                  // generous for a real enquiry
+const PER_INSTANCE = 60;                           // backstop for the mailbox
+const hits = new Map();
+let windowStart = Date.now();
+let windowTotal = 0;
+function rateLimited(ip) {
+  const now = Date.now();
+  if (now - windowStart > WINDOW_MS) { hits.clear(); windowStart = now; windowTotal = 0; }
+  if (++windowTotal > PER_INSTANCE) return true;
+  const seen = hits.get(ip) || 0;
+  if (seen >= PER_IP) return true;
+  hits.set(ip, seen + 1);
+  return false;
+}
+function clientIp(req) {
+  const h = (req && req.headers) || {};
+  const fwd = h["x-forwarded-for"];
+  if (typeof fwd === "string" && fwd) return fwd.split(",")[0].trim();
+  return (req.socket && req.socket.remoteAddress) || "unknown";
 }
 
 function buildEmailText(body) {
@@ -87,13 +137,23 @@ function sanitize(raw) {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 module.exports = async function handler(req, res) {
-  setCors(res);
+  const origin = (req && req.headers && req.headers.origin) || "";
+  if (!originAllowed(origin)) {
+    res.setHeader("Vary", "Origin");
+    return res.status(403).json({ ok: false, error: "Forbidden" });
+  }
+  setCors(res, origin);
 
   if (req.method === "OPTIONS") {
     return res.status(204).end();
   }
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
+  }
+  if (rateLimited(clientIp(req))) {
+    // Nothing about who or why -- just that this one should wait.
+    res.setHeader("Retry-After", "600");
+    return res.status(429).json({ ok: false, error: "Çok fazla deneme. Lütfen biraz sonra tekrar deneyin." });
   }
 
   let raw = {};

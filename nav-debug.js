@@ -24,6 +24,31 @@
   var warned = {};
   function warnOnce(key, msg) { if (warned[key]) return; warned[key] = true; console.warn("[nav-debug] " + msg); }
 
+  // Frame cost, sampled continuously. There is no WebGL here -- no draw calls,
+  // no triangles, no geometries or textures to count -- so what matters is how
+  // long a frame takes and whether the DOM is growing. A rising node or path
+  // count across repeated country transitions is this page's version of a
+  // leaked resource.
+  var frames = [];
+  (function sample(t) {
+    var prev = sample.prev; sample.prev = t;
+    if (prev) { frames.push(t - prev); if (frames.length > 180) frames.shift(); }
+    requestAnimationFrame(sample);
+  })(0);
+  function pct(a, q) { if (!a.length) return 0; var s = a.slice().sort(function (x, y) { return x - y; }); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; }
+  function frameLine() {
+    if (frames.length < 10) return "frames          sampling...";
+    var p50 = pct(frames, 0.5), p95 = pct(frames, 0.95);
+    return "frames          p50 " + p50.toFixed(1) + " ms   p95 " + p95.toFixed(1) +
+           " ms   (" + Math.round(1000 / Math.max(p50, 0.001)) + " fps)";
+  }
+  function domLine() {
+    var heap = (window.performance && performance.memory)
+      ? "   heap " + Math.round(performance.memory.usedJSHeapSize / 1048576) + " MB" : "";
+    return "dom             " + document.getElementsByTagName("*").length + " nodes   " +
+           document.querySelectorAll("path").length + " paths" + heap;
+  }
+
   function tick() {
     var n = window.__gezNav, lines = [];
     if (!n) {
@@ -41,6 +66,8 @@
     Object.keys(c).sort().forEach(function (k) { lines.push("  " + k + " x" + c[k]); if (/^wheel@(window|document)/.test(k)) wheelOwners += c[k]; });
     Object.keys(rafRates).forEach(function (k) { if (rafRates[k] > 0) loops.push(k + " " + rafRates[k] + "/s"); });
     lines.push("rAF callbacks/s: " + (loops.join(", ") || "none"));
+    lines.push(frameLine());
+    lines.push(domLine());
     if (wheelOwners > 1) { lines.push("!! " + wheelOwners + " wheel listeners on window/document -- there must be exactly one (thailandHeroZoom)"); warnOnce("wheel", wheelOwners + " wheel listeners registered; the cinematic must be the only wheel owner"); }
     var running = loops.filter(function (l) { return !/^(tick|loop|anonymous) /.test(l); });
     if (running.length) warnOnce("loops:" + running.join(), "unexpected rAF loops: " + running.join(", "));
