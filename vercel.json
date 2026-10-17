@@ -8,11 +8,51 @@
   ],
   "headers": [
     {
+      "_comment": "Baseline response headers for every route. Deliberately NOT a Content-Security-Policy: the whole site is 667 kB of INLINE script and 218 kB of inline style in one file, so any useful script-src would need 'unsafe-inline' and buy almost nothing -- and there is no XSS surface to protect (every URL parameter is read through a fixed allow-list regex and no user input reaches innerHTML). A real CSP needs nonces, which needs a build step. frame-ancestors is enforced here via X-Frame-Options instead.",
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        }
+      ]
+    },
+    {
       "source": "/(.*)\\.(webp|avif|jpg|jpeg|png|ico|woff2)",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "_comment": "The map data: 2.9 MB of JSON across six files, and NOTHING matched it before, so it inherited Vercel's default of max-age=0, must-revalidate and was revalidated on every load. After days away those entries are evicted and the whole 2.9 MB comes down again, which is the cold start. A week fresh, then served instantly from disk for a month while it refreshes in the background, so a regenerated file is still picked up -- just not at the reader's expense.",
+      "source": "/maps/(.*)\\.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=2592000"
         }
       ]
     },

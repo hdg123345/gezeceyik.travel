@@ -14,6 +14,7 @@
 //   --iso     ISO 3166-1 alpha-3, used to pick provinces and cities
 //   --bounds  lon0,lon1,lat0,lat1 to clip rivers and lakes to
 //   --cities  how many cities to keep, largest first (default 8)
+//   --pick    curated cities instead, "Name[:tier][:left][@lon,lat]" by ";" 
 //   --tol     coordinate precision for rivers/lakes (default 0.0005, ~50m)
 //   --budget  province vertices to keep after simplification (default 24000)
 //   --provinces  "ne" to force Natural Earth (public domain) instead of
@@ -305,7 +306,27 @@ if (land && ZOOM >= ZOOM_10M) {
     for (const [x, y] of ring) { if (x < lo) lo = x; if (x > hi) hi = x; if (y < la) la = y; if (y > lb) lb = y; }
     return hi >= W[0] && lo <= W[2] && lb >= W[1] && la <= W[3];
   };
+  // A ring needs four points to be a closed ring. Drop the ones thinning has
+  // collapsed, and any polygon left with none.
+  const pruneRings = (geom) => {
+    if (!geom || !geom.coordinates) return null;
+    const ok = (ring) => Array.isArray(ring) && ring.length >= 4;
+    if (geom.type === "Polygon") {
+      const rings = geom.coordinates.filter(ok);
+      return rings.length ? { type: "Polygon", coordinates: rings } : null;
+    }
+    if (geom.type === "MultiPolygon") {
+      const polys = geom.coordinates.map((poly) => poly.filter(ok)).filter((poly) => poly.length);
+      return polys.length ? { type: "MultiPolygon", coordinates: polys } : null;
+    }
+    return geom;
+  };
   // Precision to ship: a third of a pixel at this country's own close-up.
+  // Precision to ship, and it has to MATCH the destination's own land: the
+  // neighbours exist so a shared border is drawn from one dataset, and
+  // thinning them further quantises that border away from it again. Tried at
+  // 1/3000 (~1.7 device px) to claw back commit time: that is wider than the
+  // 0.6-0.85px stroke, so it trades a seam for the saving. Left at 1/6000.
   const nTol = Math.max(0.0004, (W[2] - W[0]) / 6000);
   neighbours = [];
   for (const f of a0.features) {
@@ -321,8 +342,18 @@ if (land && ZOOM >= ZOOM_10M) {
     if (!polys.length) continue;
     const geom = polys.length === 1 ? { type: "Polygon", coordinates: polys[0] }
                                     : { type: "MultiPolygon", coordinates: polys };
+    // clipRing guarantees >= 4 points, but thinGeom runs AFTER it: it quantises
+    // to a grid, and a ring small enough collapses to one or two distinct points
+    // on that grid. Thailand's window is wide enough to graze Indonesia, the
+    // Philippines, Japan and the Seychelles, and left 144 rings under 4 points,
+    // some of them a SINGLE point. d3-geo cannot close those -- its MultiPolygon
+    // lineEnd walks off the end of the ring and throws, which took the whole
+    // country view down with it (the camera never left the world map). The
+    // Netherlands never hit it because its window clips almost nothing.
+    const thinned = pruneRings(thinGeom(geom, nTol));
+    if (!thinned) continue;
     neighbours.push({ type: "Feature", id: n3, properties: { name: f.properties.NAME || "" },
-                      geometry: rewind(thinGeom(geom, nTol)) });
+                      geometry: rewind(thinned) });
   }
   const nPts = neighbours.reduce((n, f) => n + countPts(f.geometry), 0);
   console.log(`neighbours at 1:10m (flight zoom ${ZOOM} >= ${ZOOM_10M}): ${neighbours.length} countries, ${nPts} vertices` +
@@ -344,13 +375,56 @@ const lakes = lak.features
   // reservoir or an alkaline lake is the dataset's call, not a guess.
   .map(f => ({ type: "Feature", properties: { name: f.properties.name || "", kind: f.properties.featureclass || "Lake" }, geometry: thinGeom(f.geometry) }));
 
+// A travel map is not an administrative one. Ranked by population the ten
+// biggest Thai places are provincial capitals -- Udon Thani, Khon Kaen,
+// Nakhon Ratchasima -- while the names a reader actually recognises sit far
+// down the list: Krabi is 31k, Hua Hin 50k. Population is the wrong signal
+// and Natural Earth carries no other, so --pick takes an ordered, tiered
+// list instead:
+//
+//   --pick "Bangkok:1;Chiang Mai:1;Krabi:2;Pattaya:2@100.8825,12.9276"
+//
+// The tier (1 strongest, 3 subtlest) travels with the city and drives the
+// label's weight on the map; @lon,lat supplies a place the populated-places
+// set does not carry at all -- Pattaya and Ko Samui are both absent from it,
+// and naming their provinces instead (Chon Buri, Surat Thani) is the atlas
+// answer, not the travel one. Without --pick the rule is unchanged: the
+// largest N, untiered, which is what every other country still uses.
+const pickArg = String(arg("pick", ""));
 const cit = await load("cities");
-const cities = cit.features
+const inCountry = cit.features
   .filter(f => String(f.properties.adm0_a3 || "").toUpperCase() === iso)
-  .filter(f => { const [x, y] = f.geometry.coordinates; return x >= lon0 && x <= lon1 && y >= lat0 && y <= lat1; })
-  .map(f => ({ name: f.properties.name, pop: f.properties.pop_max || 0, lonlat: [ +f.geometry.coordinates[0].toFixed(4), +f.geometry.coordinates[1].toFixed(4) ] }))
-  .sort((a, b) => b.pop - a.pop)
-  .slice(0, maxCities);
+  .filter(f => { const [x, y] = f.geometry.coordinates; return x >= lon0 && x <= lon1 && y >= lat0 && y <= lat1; });
+const asCity = (f, tier) => ({
+  name: f.properties.name, pop: f.properties.pop_max || 0,
+  lonlat: [ +f.geometry.coordinates[0].toFixed(4), +f.geometry.coordinates[1].toFixed(4) ],
+  ...(tier ? { tier } : {})
+});
+const cities = pickArg
+  ? pickArg.split(";").map(e => e.trim()).filter(Boolean).map(entry => {
+      const [head, at] = entry.split("@");
+      const [rawName, tierStr, sideStr] = head.split(":");
+      const nm = rawName.trim(), tier = Number(tierStr || 2);
+      // "left" hangs the name off the left of its dot instead of the right.
+      // The coordinate is untouched -- this is which side the type sits on,
+      // which is how an atlas separates two places too close to share a side.
+      const side = (sideStr || "").trim().toLowerCase();
+      if (side && side !== "left") throw new Error("--pick: side must be \"left\": " + entry);
+      if (!(tier >= 1 && tier <= 3)) throw new Error("--pick: tier must be 1-3: " + entry);
+      if (at) {
+        const [x, y] = at.split(",").map(Number);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error("--pick: bad coordinates: " + entry);
+        if (x < lon0 || x > lon1 || y < lat0 || y > lat1) throw new Error("--pick: " + nm + " is outside --bounds");
+        return { name: nm, pop: 0, lonlat: [+x.toFixed(4), +y.toFixed(4)], tier, ...(side ? { side } : {}) };
+      }
+      const f = inCountry.find(g => String(g.properties.name || "").toLowerCase() === nm.toLowerCase());
+      if (!f) throw new Error("--pick: " + nm + " is not in " + SETS.cities + " for " + iso + " -- give it as \"" + nm + "@lon,lat\"");
+      return { ...asCity(f, tier), ...(side ? { side } : {}) };
+    })
+  : inCountry
+      .sort((a, b) => (b.properties.pop_max || 0) - (a.properties.pop_max || 0))
+      .slice(0, maxCities)
+      .map(f => asCity(f));
 
 const out = {
   iso, bounds,
