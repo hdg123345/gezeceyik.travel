@@ -4281,13 +4281,24 @@ body.th-noanim #thailand-route-svg { display: none; }
       background: rgba(15, 23, 42, 0.55);
       backdrop-filter: blur(8px);
       z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s, visibility 0.3s;
+    }
+    /* `display` belongs behind :not([hidden]) -- the same shape #dayModal
+       already uses below. An author `display: flex` outranks the UA's
+       `[hidden] { display: none }`, so this overlay stayed LAID OUT at the full
+       viewport while closed, carrying its backdrop-filter with it. A
+       backdrop-filter establishes a backdrop root that keeps being composited
+       even at visibility:hidden/opacity:0, so the invisible closed modal cost
+       ~7 points of a GPU core on every frame the page animated (48% -> 41%
+       measured, 1680x1050). openModal/closeModal already toggle the attribute
+       (closeModal sets it 300ms later, so the fade-out still plays). */
+    .modal-overlay:not([hidden]) {
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 1rem;
-      opacity: 0;
-      visibility: hidden;
-      transition: opacity 0.3s, visibility 0.3s;
     }
     .modal-overlay.is-open { opacity: 1; visibility: visible; }
     .modal {
@@ -23567,6 +23578,85 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         return alive > 0 || Math.hypot(mouseX - emitX, mouseY - emitY) > 0.8;
       }
 })();
+  </script>
+
+  <style>
+    /* Park every running animation while the page is idle. See the script
+       below for why this has to be all-or-nothing. Declarative on purpose:
+       toggling one class lets each rule's OWN play-state come back when the
+       class goes away -- notably `body.th-zooming .gfx-landmark-bob`, whose
+       pause a scripted play() would have silently overridden. !important so it
+       outranks every `animation:` shorthand already declared. */
+    html.gz-still *,
+    html.gz-still *::before,
+    html.gz-still *::after { animation-play-state: paused !important; }
+  </style>
+  <script>
+    /* ------------------------------------------------------------------
+       Idle gate for continuous decoration.
+
+       Presenting this page's layer stack costs ~42% of a GPU core per
+       frame-set at 1680x1050: five full-screen backdrop-filter layers
+       (two of them url() SVG filters), five more url() SVG filters on the
+       CRT glass, two canvases and 83 SVGs -- about 1750% of the viewport
+       in stacked layers.
+
+       That price is paid ONLY while something animates. Measured on the
+       GPU process, idle page:
+
+         nothing animating ................  0.0 - 0.1%
+         all 65 infinite animations ....... 46.9 - 49.1%
+         ONE injected 24x24 transform ..... 41.9 - 43.3%
+         same animation on a blank page ...  0.0%
+
+       So any single animation is merely the trigger and the whole stack is
+       the bill, which is why a partial fix is worthless: pausing 46 of the
+       65 saved 6 points of 48, and pausing the film/CRT layers saved none.
+       It has to be all-or-nothing -- hence the universal selector above.
+
+       Finite animations stop by themselves and are all well under a
+       second, so a 4s idle window never strands one mid-flight; if it
+       somehow did, the first interaction resumes it rather than losing it.
+       The cinematic camera and the cursor trail are rAF loops, not CSS
+       animations, so neither is touched and both behave exactly as before.
+       ------------------------------------------------------------------ */
+    (function () {
+      var IDLE_MS = 4000;
+      var root = document.documentElement;
+      var timer = 0, parked = false, lastPoke = 0;
+
+      function park() {
+        timer = 0;
+        if (parked) return;
+        parked = true;
+        root.classList.add("gz-still");
+      }
+
+      function wake() {
+        var now = Date.now();
+        // pointermove fires per mouse sample; while already awake a poke is
+        // only worth a timer reset a few times a second.
+        if (!parked && timer && now - lastPoke < 250) return;
+        lastPoke = now;
+        if (parked) { parked = false; root.classList.remove("gz-still"); }
+        if (timer) { clearTimeout(timer); timer = 0; }
+        if (!document.hidden) timer = setTimeout(park, IDLE_MS);
+      }
+
+      ["pointerdown", "pointermove", "wheel", "touchstart", "keydown", "scroll", "focusin"]
+        .forEach(function (t) {
+          window.addEventListener(t, wake, { passive: true, capture: true });
+        });
+
+      document.addEventListener("visibilitychange", function () {
+        // A hidden document should never be paying for decoration at all.
+        if (document.hidden) { if (timer) { clearTimeout(timer); timer = 0; } park(); }
+        else wake();
+      });
+
+      window.__gezIdle = { park: park, wake: wake, state: function () { return parked ? "still" : "awake"; } };
+      wake();
+    })();
   </script>
 </body>
 </html>
