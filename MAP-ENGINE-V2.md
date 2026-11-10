@@ -264,9 +264,58 @@ Plus a measurement surface used only by the bench: `step(dt)`, `realtime()`,
 
 ---
 
-## 9. Not built yet
+## 9. Phase 10 — mounted in the real site, behind a flag
 
-- Scroll binding. The site drives its camera from scroll
+`?map2=1` loads `map2/site-adapter.js`, which hides the old map and its film and
+annotation layers and mounts v2 in their place. **Without the flag, nothing of
+v2 is fetched at all** — verified: `moduleRequests: 0`, no stage, no engine, old
+map at opacity 1, 0 console errors.
+
+`index.html` gained **nine lines**: a guarded loader that creates no element and
+makes no request unless the flag is present. Everything else on the page is
+untouched.
+
+Driven entirely by the site's own controls, verified by stepping each flight:
+
+| action | result |
+|---|---|
+| click the page body | **no flight** (see the defect below) |
+| Netherlands card | netherlands, zoom 29.04, centre 5.3, 52.2 — 115 frames |
+| logo | world, zoom 1.00, centre 10.0, 22.0 — 114 frames |
+| Thailand card | thailand, zoom 8.95, centre 101.5, 13.2 — 114 frames |
+| China card | china, zoom 5.87, centre 104.2, 38.0 — 115 frames |
+| logo | world, zoom 1.00 — 115 frames |
+
+Header, brand, nav, destination panel, tour cards, chat widget, typography and
+the hero copy all keep working; the screenshots show them over the new map.
+
+Two more defects the integration testing caught:
+
+4. **`[data-country]` matches 245 elements**, including `<body>` and all 241 SVG
+   country paths. The adapter's first version used that bare attribute selector,
+   so clicking *anywhere on the page* flew to Thailand. Narrowed to
+   `.dest-item[data-country]`, which is exactly the three destinations.
+5. **Every city name, landmark and route drew twice.** The old engine's
+   annotation lives in `#world-map-labels`, `#flight-path-svg`,
+   `#thailand-route-svg` and `svg.gfx-landmarks` — all siblings of
+   `#world-map-bg`, not children of it, so hiding the map alone left them on
+   screen. Visible in the Thailand view as doubled CHIANG MAI, HUA HIN,
+   KOH SAMUI and HAT YAI.
+
+Known gaps in the flagged mount, deliberately left:
+
+- **Both engines exist with the flag on.** The old one is made invisible, not
+  stopped, so it still pays its compositor bill. This is a preview switch; phase
+  11 removes it outright.
+- **The site's destination cards are still placed by the old engine's
+  projection**, so on v2's map they no longer point at their cities. Rebinding
+  them to `project()` is part of the real hand-over.
+- **Scroll** is a small zoom lean (×1.28 across the page), not the site's own
+  `camP` timeline.
+
+## 10. Not built yet
+
+- The site's real scroll camera. It drives from
   (`camP = countryEntered ? 1 + clamp01(y/contactY) : 2 * clamp01(y/contactY)`);
   v2 has no equivalent yet, and that is the main piece of phase 10.
 - Province, river and lake vectors. v2 draws none — the photographic tile and the
@@ -276,7 +325,7 @@ Plus a measurement surface used only by the bench: `step(dt)`, `realtime()`,
 
 ---
 
-## 10. Rollback
+## 11. Rollback
 
 | ref | what it is |
 |---|---|

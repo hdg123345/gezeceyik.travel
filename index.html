@@ -24447,5 +24447,14 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
   build();
 })();
 </script>
+<!-- Map engine v2, behind a flag. Inert without ?map2=1: no fetch, no module,
+     no listener, nothing. The old engine stays the default and the rollback. -->
+<script>
+  if (new URLSearchParams(location.search).has("map2")) {
+    var s2 = document.createElement("script");
+    s2.type = "module"; s2.src = "/map2/site-adapter.js";
+    document.head.appendChild(s2);
+  }
+</script>
 </body>
 </html>
