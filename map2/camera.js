@@ -23,7 +23,12 @@ export function createCamera(initial) {
     set(v) { cur = { ...cur, ...v }; from = to = null; },
     get moving() { return to !== null; },
 
-    flyTo(target, ms, done) {
+    // `now` is the clock the caller is on. It MUST be passed by anything that
+    // can also drive tick() with a virtual clock: stamping t0 from
+    // performance.now() while tick() is fed an older virtual time makes t
+    // negative, and the flight then never converges -- measured at 400 frames
+    // of a 900 ms move still short of the target.
+    flyTo(target, ms, done, now) {
       // A new flight replacing one in progress must SETTLE the old one. Without
       // this, interrupting a move (reverse out of a country mid-flight, or
       // clicking a second destination) left the previous enter()'s promise
@@ -33,7 +38,7 @@ export function createCamera(initial) {
       // Interpolate in Mercator Y and log(zoom): constant perceived speed
       // rather than a rush at one end.
       to = { lon: target.lon, lat: target.lat, zoom: target.zoom };
-      t0 = performance.now(); dur = Math.max(1, ms || 1800);
+      t0 = now == null ? performance.now() : now; dur = Math.max(1, ms || 1800);
       ease = easeOut; onDone = done || null;
     },
 

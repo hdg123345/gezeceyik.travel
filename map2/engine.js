@@ -134,7 +134,7 @@ export async function createMapEngine(stage, opts = {}) {
       if (info && info.interrupted) { if (done) done({ interrupted: true }); return; }
       emit("arrived", key);
       if (done) done();
-    });
+    }, clock == null ? performance.now() : clock);
     emit("entering", key);
     schedule();
   }
@@ -162,7 +162,7 @@ export async function createMapEngine(stage, opts = {}) {
       const target = cameraFor(key);
       route = { to: [target.lon, target.lat], key };
       const dur = ms == null ? 1900 : ms;
-      planeFrom = performance.now(); planeDur = dur; planeT = 0;
+      planeFrom = clock == null ? performance.now() : clock; planeDur = dur; planeT = 0;
       return new Promise(res => go(key, dur, res));
     },
 
