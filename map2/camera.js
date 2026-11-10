@@ -24,6 +24,11 @@ export function createCamera(initial) {
     get moving() { return to !== null; },
 
     flyTo(target, ms, done) {
+      // A new flight replacing one in progress must SETTLE the old one. Without
+      // this, interrupting a move (reverse out of a country mid-flight, or
+      // clicking a second destination) left the previous enter()'s promise
+      // pending for ever, and any caller awaiting it hung.
+      if (onDone) { const stale = onDone; onDone = null; stale({ interrupted: true }); }
       from = { ...cur };
       // Interpolate in Mercator Y and log(zoom): constant perceived speed
       // rather than a rush at one end.

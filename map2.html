@@ -1,75 +1,353 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Gezeceyik map engine v2 — isolated test</title>
+<title>Gezeceyik map engine v2 — isolated test bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
 <style>
   html,body{margin:0;height:100%;background:#0c0a07;color:#f1e8d6;
-    font:13px/1.5 "Inter",-apple-system,system-ui,sans-serif;overflow:hidden}
+    font:12px/1.5 -apple-system,system-ui,sans-serif;overflow:hidden}
   #stage{position:fixed;inset:0}
-  canvas{width:100%;height:100%;display:block}
-  .hud{position:fixed;left:16px;top:16px;z-index:5;background:rgba(12,10,7,.82);
-    border:1px solid rgba(241,232,214,.22);padding:12px 14px;min-width:230px}
-  .hud h1{margin:0 0 10px;font:400 14px/1.2 "Libre Baskerville",Georgia,serif;letter-spacing:.02em}
-  .row{display:flex;justify-content:space-between;gap:14px;padding:2px 0}
-  .row b{font-weight:500;color:#d99b74}
-  .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-  button{font:inherit;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
-    background:none;border:1px solid rgba(241,232,214,.3);color:#f1e8d6;padding:6px 9px;cursor:pointer}
+  .panel{position:fixed;z-index:5;background:rgba(12,10,7,.88);
+    border:1px solid rgba(241,232,214,.2);padding:11px 13px;
+    backdrop-filter:blur(6px);max-height:92vh;overflow:auto}
+  #hud{left:14px;top:14px;width:228px}
+  #log{right:14px;top:14px;width:360px;font:11px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+  h1{margin:0 0 9px;font:400 13px/1.2 "Libre Baskerville",Georgia,serif;letter-spacing:.03em;color:#d99b74}
+  h2{margin:12px 0 6px;font:500 10px/1 sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#8d8275}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:1px 0}
+  .row b{font-weight:500;color:#d99b74;font-variant-numeric:tabular-nums}
+  .btns{display:flex;flex-wrap:wrap;gap:5px}
+  button{font:inherit;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+    background:none;border:1px solid rgba(241,232,214,.28);color:#f1e8d6;padding:5px 7px;cursor:pointer}
   button:hover{background:#b7633f;border-color:#b7633f}
-  #log{position:fixed;right:16px;top:16px;z-index:5;background:rgba(12,10,7,.82);
-    border:1px solid rgba(241,232,214,.22);padding:10px 12px;max-width:330px;max-height:60vh;overflow:auto;
-    font:11px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+  button.on{background:#3d5a4a;border-color:#6f9a80}
+  button:disabled{opacity:.4;cursor:default}
+  label.chk{display:flex;align-items:center;gap:6px;padding:1px 0;cursor:pointer}
+  table{border-collapse:collapse;width:100%;font:11px/1.4 ui-monospace,Menlo,monospace}
+  td{padding:1px 0}td:last-child{text-align:right;color:#d99b74}
+  .ok{color:#8fbf9a}.bad{color:#e0776a}
 </style></head>
 <body>
-<div id="stage"><canvas id="map"></canvas></div>
+<div id="stage"></div>
 
-<div class="hud">
+<div class="panel" id="hud">
   <h1>map engine v2</h1>
   <div class="row"><span>fps</span><b id="fps">–</b></div>
-  <div class="row"><span>rAF running</span><b id="run">–</b></div>
+  <div class="row"><span>rAF loop</span><b id="run">–</b></div>
+  <div class="row"><span>frames drawn</span><b id="drawn">–</b></div>
   <div class="row"><span>destination</span><b id="dest">world</b></div>
   <div class="row"><span>zoom</span><b id="zoom">–</b></div>
-  <div class="row"><span>textures cached</span><b id="tex">–</b></div>
+  <div class="row"><span>centre</span><b id="ctr">–</b></div>
+  <div class="row"><span>textures</span><b id="tex">–</b></div>
+  <div class="row"><span>landmark art</span><b id="art">–</b></div>
+  <div class="row"><span>heap MB</span><b id="heap">–</b></div>
+
+  <h2>1–5 · destinations &amp; camera</h2>
   <div class="btns">
     <button data-go="world">World</button>
     <button data-go="netherlands">NL</button>
     <button data-go="thailand">TH</button>
     <button data-go="china">CN</button>
-    <button id="cycle">Cycle ×5</button>
+  </div>
+
+  <h2>6–9 · annotation layers</h2>
+  <label class="chk"><input type="checkbox" id="L-labels" checked> city labels</label>
+  <label class="chk"><input type="checkbox" id="L-landmarks" checked> landmarks</label>
+  <label class="chk"><input type="checkbox" id="L-markers" checked> destination markers</label>
+  <label class="chk"><input type="checkbox" id="L-routes" checked> routes + aeroplane</label>
+
+  <h2>10 · vintage film</h2>
+  <div class="btns" style="margin-bottom:5px">
+    <button id="film-all">all on</button><button id="film-none">all off</button>
+  </div>
+  <label class="chk"><input type="checkbox" class="F" data-f="grade" checked> colour grade</label>
+  <label class="chk"><input type="checkbox" class="F" data-f="tone" checked> tone (teal multiply)</label>
+  <label class="chk"><input type="checkbox" class="F" data-f="haze" checked> haze (warm dodge)</label>
+  <label class="chk"><input type="checkbox" class="F" data-f="halo" checked> halation</label>
+  <label class="chk"><input type="checkbox" class="F" data-f="vignette" checked> vignette / curvature</label>
+  <label class="chk"><input type="checkbox" class="F" data-f="scan" checked> scanlines</label>
+  <label class="chk"><input type="checkbox" class="F" data-f="grain" checked> grain</label>
+
+  <h2>11–12 · stress</h2>
+  <div class="btns">
+    <button id="run10">Run ×10</button>
+    <button id="reverse">Reverse ×3</button>
+    <button id="switch">Switch ×12</button>
+    <button id="verify">Verify projection</button>
+    <button id="filmcost">Film cost</button>
+    <button id="leak">Destroy ×5</button>
   </div>
 </div>
-<pre id="log"></pre>
+
+<pre class="panel" id="log"></pre>
 
 <script type="module">
 import { createMapEngine } from "./map2/engine.js";
+import { COUNTRIES } from "./map2/countries.js";
+import { project } from "./map2/project.js";
+
 const $ = id => document.getElementById(id);
-const log = m => { $("log").textContent = (new Date().toISOString().slice(11,19)+"  "+m+"\n") + $("log").textContent; };
+const log = m => { $("log").textContent = m + "\n" + $("log").textContent; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const heap = () => performance.memory ? +(performance.memory.usedJSHeapSize/1048576).toFixed(1) : null;
+const n3 = v => String(v).padStart(7);
 
-const map = await createMapEngine($("map"));
-window.__map2 = map;                                  // the test harness reads this
-log("engine ready — world texture uploaded");
+let tasks = [];
+try { new PerformanceObserver(l => { for (const e of l.getEntries()) tasks.push(e.duration); })
+  .observe({ entryTypes: ["longtask"] }); } catch (_) {}
 
-map.on(e => log(e.type + ": " + e.key));
+const bootAt = performance.now();
+const map = await createMapEngine($("stage"));
+window.__map2 = map;
+log("engine ready in " + Math.round(performance.now()-bootAt) + " ms");
+let flightsStarted = 0;
+map.on(e => {
+  if (e.type === "entering") flightsStarted++;
+  if (e.type === "marker") log("marker clicked: " + (e.data.en || ""));
+});
 
 setInterval(() => {
-  $("fps").textContent  = map.running ? map.fps : "idle (0 frames)";
-  $("run").textContent  = map.running ? "yes" : "no";
-  $("dest").textContent = map.active;
-  $("zoom").textContent = map.camera.zoom.toFixed(2);
-  $("tex").textContent  = map.textures;
+  const c = map.camera;
+  $("fps").textContent   = map.running ? map.fps : "idle (0 frames)";
+  $("run").textContent   = map.running ? "running" : "stopped";
+  $("drawn").textContent = map.framesDrawn;
+  $("dest").textContent  = map.active;
+  $("zoom").textContent  = c.zoom.toFixed(2);
+  $("ctr").textContent   = c.lon.toFixed(1) + ", " + c.lat.toFixed(1);
+  $("tex").textContent   = map.textures;
+  $("art").textContent   = map.artReady ? map.artCount + " icons" : "loading…";
+  $("heap").textContent  = heap() ?? "n/a";
 }, 250);
 
 document.querySelectorAll("[data-go]").forEach(b =>
-  b.addEventListener("click", () => map.enter(b.dataset.go)));
+  b.addEventListener("click", () => b.dataset.go === "world" ? map.home() : map.enter(b.dataset.go)));
+for (const k of ["labels","landmarks","markers","routes"])
+  $("L-"+k).addEventListener("change", e => map.setLayers({ [k]: e.target.checked }));
 
-$("cycle").addEventListener("click", async () => {
+const FILM_MAX = { grade:1, tone:1, haze:1, halo:1, vignette:0.2, scan:0.1, grain:0.14 };
+const applyFilm = () => { const v = {};
+  document.querySelectorAll(".F").forEach(c => v[c.dataset.f] = c.checked ? FILM_MAX[c.dataset.f] : 0);
+  map.setFilm(v); };
+document.querySelectorAll(".F").forEach(c => c.addEventListener("change", applyFilm));
+$("film-all").addEventListener("click", () => { document.querySelectorAll(".F").forEach(c=>c.checked=true); applyFilm(); });
+$("film-none").addEventListener("click", () => { document.querySelectorAll(".F").forEach(c=>c.checked=false); applyFilm(); });
+
+// ---------------------------------------------------------------------------
+// Measurement. This page runs inside an embedded preview pane that throttles
+// requestAnimationFrame to a few frames a second, so OBSERVED fps here is
+// meaningless. Everything below instead drives the engine's own clock and times
+// the work itself: `map.step(dt)` renders exactly one frame synchronously, and
+// gl.finish() makes the number include the GPU work the frame submitted.
+// ---------------------------------------------------------------------------
+const glc = () => document.querySelector("#stage canvas");
+
+// Start a flight and run it to completion on the engine's own clock.
+// NOTE: the returned promise is deliberately NOT awaited while stepping. The
+// engine is on the virtual clock during a drive, so awaiting a flight would
+// hand control back to a throttled rAF and stall the whole bench.
+async function drive(key, ms, stopAfter) {
+  let failed = null;
+  if (key !== "world") await map.prefetch(key);       // never decode mid-flight
+  const mark = flightsStarted;
+  (key === "world" ? map.home(ms) : map.enter(key, ms)).catch(e => { failed = e; });
+  // Wait for THIS flight to start, not merely for the loop to be running: a
+  // leftover rAF from the previous leg made `map.running` true before the new
+  // flyTo had happened, and the bench then stepped the old flight instead.
+  for (let i = 0; i < 400 && flightsStarted === mark; i++) await Promise.resolve();
+  const nTask = tasks.length, t0 = performance.now();
+  let frames = 0, more = true;
+  // step() reports whether the camera still needs frames. A `done` flag set
+  // from a promise cannot be used: a microtask can never run inside this
+  // synchronous loop, and an earlier version spun 600 times for that reason.
+  while (more && frames < (stopAfter || 600)) { more = map.step(1000/60); frames++; }
+  glc().getContext("webgl2").finish();
+  const total = performance.now() - t0;
+  const lt = tasks.slice(nTask);
+  return { key, frames, arrived: !more,
+           ms: +(total / Math.max(1, frames)).toFixed(3),
+           longTasks: lt.length, blocked: Math.round(lt.reduce((a,b)=>a+b,0)), failed };
+}
+const driveLeg = drive;
+
+function report(title, rows) { log(title + "\n" + rows.join("\n")); }
+
+// ------------------------------------------------- 11 · repeated navigation
+$("run10").addEventListener("click", async () => {
+  const b = $("run10"); b.disabled = true;
   const seq = ["netherlands","world","thailand","world","china","world"];
-  const t0 = performance.now();
-  for (let i = 0; i < 5; i++) for (const k of seq) {
-    await map.enter(k, 900);
-    await new Promise(r => setTimeout(r, 1000));
+  const h0 = heap(), t0 = performance.now();
+  const passes = [];
+  log("Run ×10 — 60 transitions, each driven frame by frame");
+  for (let i = 0; i < 10; i++) {
+    const legs = [];
+    for (const k of seq) { legs.push(await drive(k, 900)); }
+    map.realtime(); await sleep(40);
+    passes.push({ i: i+1, legs, heap: heap(), tex: map.textures });
   }
-  log("cycle ×5 done in " + Math.round((performance.now()-t0)/1000) + "s, textures=" + map.textures);
+  const all = passes.flatMap(p => p.legs);
+  const by = {};
+  for (const l of all) (by[l.key] ||= []).push(l);
+  const rows = Object.entries(by).map(([k,v]) => {
+    const m = v.map(x=>x.ms).sort((a,b)=>a-b);
+    return "  " + k.padEnd(12) + " median " + n3(m[m.length>>1]) + " ms/frame" +
+           "   worst " + n3(m[m.length-1]) + " ms" +
+           "   longtasks " + v.reduce((s,x)=>s+x.longTasks,0) +
+           " (" + v.reduce((s,x)=>s+x.blocked,0) + "ms)"; });
+  const avg = a => +(a.reduce((s,x)=>s+x.ms,0)/a.length).toFixed(2);
+  rows.push("  first pass " + avg(passes[0].legs) + " ms/frame   last pass " + avg(passes[9].legs) +
+            " ms/frame   drift " + (avg(passes[9].legs)-avg(passes[0].legs)).toFixed(2) + " ms");
+  rows.push("  heap " + h0 + " -> " + heap() + " MB    textures " + map.textures +
+            "    failures " + all.filter(x=>x.failed).length);
+  rows.push("  parked after the run: " + (map.running ? "rAF STILL RUNNING ✗" : "rAF stopped ✓"));
+  report("Run ×10 complete in " + Math.round((performance.now()-t0)/1000) + "s", rows);
+  b.disabled = false;
 });
+
+// ------------------------------------------------- 12 · reverse transitions
+$("reverse").addEventListener("click", async () => {
+  const b=$("reverse"); b.disabled=true;
+  const rows=[]; let bad=0;
+  for (let i=0;i<3;i++) for (const k of ["china","thailand","netherlands"]) {
+    const outbound = await drive(k, 1400, 23);          // stop ~380 ms in
+    const midZoom = map.camera.zoom;
+    const back = await drive("world", 1000);            // reverse from there
+    const settled = Math.abs(map.camera.zoom - COUNTRIES.world.camera.zoom) < 0.06;
+    if (!settled || !back.arrived) bad++;
+    rows.push("  out of " + k.padEnd(12) + " reversed at zoom " + midZoom.toFixed(1).padStart(6) +
+      " after " + String(outbound.frames).padStart(3) + " frames   home in " +
+      String(back.frames).padStart(3) + " frames " + (settled ? "✓" : "✗"));
+    map.realtime(); await sleep(30);
+  }
+  rows.push("  ended on " + map.active + " at zoom " + map.camera.zoom.toFixed(3) +
+    (bad ? "   " + bad + " reversal(s) did not settle ✗" : "   every reversal settled on the world camera ✓"));
+  report("Reverse ×3 — enter, then reverse mid-flight (9 reversals)", rows);
+  map.realtime(); b.disabled=false;
+});
+
+// ----------------------------- country → country, never passing through world
+$("switch").addEventListener("click", async () => {
+  const b=$("switch"); b.disabled=true;
+  const order=["netherlands","thailand","china","netherlands","china","thailand"];
+  const h0=heap(), legs=[];
+  for (let i=0;i<12;i++) legs.push(await drive(order[i%6], 800));
+  map.realtime(); await sleep(40);
+  const m=legs.map(x=>x.ms).sort((a,b)=>a-b);
+  report("Switch ×12 — country to country, never via the world", [
+    "  median " + n3(m[m.length>>1]) + " ms/frame   worst " + n3(m[m.length-1]) + " ms",
+    "  heap " + h0 + " -> " + heap() + " MB   textures " + map.textures +
+    "   failures " + legs.filter(x=>x.failed).length ]);
+  b.disabled=false;
+});
+
+// --------------------------------------- does the CPU projection match the GPU?
+$("verify").addEventListener("click", async () => {
+  const b=$("verify"); b.disabled=true;
+  const keep = map.film, keepAtlas = map.atlas;
+  map.setFilm(false); map.setAtlas(false);      // compare against bare relief
+  await map.home(1); map.step(10); map.realtime();
+  const img = new Image(); img.src = COUNTRIES.world.texture; await img.decode();
+  const ref = document.createElement("canvas"); ref.width=img.naturalWidth; ref.height=img.naturalHeight;
+  const rc = ref.getContext("2d", {willReadFrequently:true}); rc.drawImage(img,0,0);
+  const c = glc(), gl = c.getContext("webgl2");
+  const cam = map.camera, w = c.clientWidth, h = c.clientHeight, dpr = c.width / w;
+  const pts = [[-0.13,51.5],[28.98,41.01],[100.5,13.76],[-74,40.7],[18.42,-33.92],
+               [139.65,35.68],[-43.17,-22.91],[55.27,25.2],[2.35,48.86],[116.41,39.9]];
+  // step() draws synchronously, so the buffer is still ours to read.
+  map.setFilm({ grade:0,tone:0,haze:0,halo:0,vignette:0,scan:0,grain:0 });
+  map.step(0);
+  const px = new Uint8Array(4), rows = []; let bad = 0, seen = 0;
+  for (const [lon,lat] of pts) {
+    const s = project(cam, lon, lat, w, h);
+    if (s.x<3||s.x>w-3||s.y<3||s.y>h-3) continue;
+    gl.readPixels(Math.round(s.x*dpr), Math.round(c.height - s.y*dpr), 1,1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const tx = Math.min(ref.width-1, Math.round((lon+180)/360*ref.width));
+    const ty = Math.min(ref.height-1, Math.round((90-lat)/180*ref.height));
+    const r = rc.getImageData(tx,ty,1,1).data;
+    const d = Math.max(Math.abs(px[0]-r[0]),Math.abs(px[1]-r[1]),Math.abs(px[2]-r[2]));
+    seen++; if (d > 45) bad++;
+    rows.push("  " + String(lon).padStart(8) + "," + String(lat).padStart(7) +
+      "  screen " + (Math.round(s.x)+","+Math.round(s.y)).padEnd(10) +
+      " gpu " + [...px].slice(0,3).join(",").padEnd(12) +
+      " source " + [r[0],r[1],r[2]].join(",").padEnd(12) + " Δ" + String(d).padStart(3) + (d>45?" ✗":" ✓"));
+  }
+  rows.push("  " + (seen-bad) + "/" + seen + " agree — " +
+    (bad ? "PROJECTION MISMATCH ✗" : "the CPU projection and the shader are the same map ✓"));
+  report("Verify projection — GPU pixel at each city vs the source texel there", rows);
+  map.setFilm(keep); map.setAtlas(keepAtlas); map.realtime(); b.disabled=false;
+});
+
+// --------------------------------------------- what each layer actually costs
+$("filmcost").addEventListener("click", async () => {
+  const b=$("filmcost"); b.disabled=true;
+  const keepF = map.film, keepL = map.layers, where = map.active;
+  const rows = [];
+  const steps = [["bare terrain",{}],["+ colour grade",{grade:1}],["+ tone",{grade:1,tone:1}],
+    ["+ haze",{grade:1,tone:1,haze:1}],["+ halation",{grade:1,tone:1,haze:1,halo:1}],
+    ["+ vignette/bezel",{grade:1,tone:1,haze:1,halo:1,vignette:.2}],
+    ["+ scanlines",{grade:1,tone:1,haze:1,halo:1,vignette:.2,scan:.1}],
+    ["+ grain (full)",FILM_MAX]];
+  await map.home(1); map.step(10);
+  map.setLayers({labels:false,landmarks:false,markers:false,routes:false});
+  await map.gpuBench(200);                             // warm the pipeline; the
+  await map.gpuBench(200);                             // first query reads high
+  const med = a => a.slice().sort((x,y)=>x-y)[a.length>>1];
+  let prev = null, base = null;
+  for (const [name,f] of steps) {
+    map.setFilm(false); map.setFilm(f);
+    map.step(0);
+    const reps = [];
+    for (let i=0;i<5;i++) { const g = await map.gpuBench(200); reps.push(g ? g.msPerFrame : map.bench(200,0).msPerFrame); }
+    const v = med(reps);
+    if (base == null) base = v;
+    rows.push("  " + name.padEnd(18) + n3(v.toFixed(4)) + " ms GPU" +
+      (prev==null ? "" : "   +" + (v-prev).toFixed(4)) +
+      (f===FILM_MAX ? "      full film costs +" + (v-base).toFixed(4) + " ms over bare terrain" : ""));
+    prev = v;
+  }
+  const shaderOnly = med([0,1,2,3,4].map(()=>map.bench(200,0).msPerFrame));
+  map.setFilm(true);
+  for (const [name,l] of [["+ city labels",{labels:true}],["+ landmarks",{labels:true,landmarks:true}],
+       ["+ markers+routes",{labels:true,landmarks:true,markers:true,routes:true}]]) {
+    map.setLayers(l);
+    const reps=[]; for (let i=0;i<5;i++) reps.push(map.bench(200,0).msPerFrame);
+    const v = med(reps);
+    rows.push("  " + name.padEnd(18) + n3(v.toFixed(4)) + " ms CPU   +" +
+      (v-shaderOnly).toFixed(4) + " over the terrain pass alone");
+  }
+  rows.push("  GPU figures from EXT_disjoint_timer_query_webgl2 on " + (() => {
+    const g = glc().getContext("webgl2"), d = g.getExtension("WEBGL_debug_renderer_info");
+    return d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : "unknown"; })());
+  report("Cost per layer — world view, same frame rendered 200×", rows);
+  map.setFilm(keepF); map.setLayers(keepL); map.realtime();
+  if (where !== "world") await map.enter(where, 600);
+  b.disabled=false;
+});
+
+// ------------------------------------------------- resource release on destroy
+$("leak").addEventListener("click", async () => {
+  const b=$("leak"); b.disabled=true;
+  const h0 = heap();
+  const spare = document.createElement("div");
+  spare.style.cssText="position:fixed;left:-9999px;top:0;width:900px;height:560px";
+  document.body.appendChild(spare);
+  for (let i=0;i<5;i++) {
+    const m = await createMapEngine(spare);
+    let done=false; m.enter("thailand",400).then(()=>done=true,()=>done=true);
+    for (let j=0;j<200 && !m.running && !done;j++) await sleep(5);
+    let f=0, more=true; while(more && f<120){ more = m.step(1000/60); f++; }
+    m.destroy();
+  }
+  spare.remove();
+  await sleep(600);
+  report("Destroy ×5 — five engines built, flown and destroyed", [
+    "  heap " + h0 + " -> " + heap() + " MB",
+    "  canvases left in the document: " + document.querySelectorAll("canvas").length + " (expect 2)",
+    "  live engine: " + (map.running ? "rAF running ✗" : "parked ✓") ]);
+  b.disabled=false;
+});
+
+// expose the harness so it can also be driven from outside the page
+window.__bench = { drive, sleep, heap, tasks: () => tasks.slice() };
 </script>
 </body></html>
