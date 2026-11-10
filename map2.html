@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Gezeceyik map engine v2 — isolated test</title>
+<style>
+  html,body{margin:0;height:100%;background:#0c0a07;color:#f1e8d6;
+    font:13px/1.5 "Inter",-apple-system,system-ui,sans-serif;overflow:hidden}
+  #stage{position:fixed;inset:0}
+  canvas{width:100%;height:100%;display:block}
+  .hud{position:fixed;left:16px;top:16px;z-index:5;background:rgba(12,10,7,.82);
+    border:1px solid rgba(241,232,214,.22);padding:12px 14px;min-width:230px}
+  .hud h1{margin:0 0 10px;font:400 14px/1.2 "Libre Baskerville",Georgia,serif;letter-spacing:.02em}
+  .row{display:flex;justify-content:space-between;gap:14px;padding:2px 0}
+  .row b{font-weight:500;color:#d99b74}
+  .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  button{font:inherit;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+    background:none;border:1px solid rgba(241,232,214,.3);color:#f1e8d6;padding:6px 9px;cursor:pointer}
+  button:hover{background:#b7633f;border-color:#b7633f}
+  #log{position:fixed;right:16px;top:16px;z-index:5;background:rgba(12,10,7,.82);
+    border:1px solid rgba(241,232,214,.22);padding:10px 12px;max-width:330px;max-height:60vh;overflow:auto;
+    font:11px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+</style></head>
+<body>
+<div id="stage"><canvas id="map"></canvas></div>
+
+<div class="hud">
+  <h1>map engine v2</h1>
+  <div class="row"><span>fps</span><b id="fps">–</b></div>
+  <div class="row"><span>rAF running</span><b id="run">–</b></div>
+  <div class="row"><span>destination</span><b id="dest">world</b></div>
+  <div class="row"><span>zoom</span><b id="zoom">–</b></div>
+  <div class="row"><span>textures cached</span><b id="tex">–</b></div>
+  <div class="btns">
+    <button data-go="world">World</button>
+    <button data-go="netherlands">NL</button>
+    <button data-go="thailand">TH</button>
+    <button data-go="china">CN</button>
+    <button id="cycle">Cycle ×5</button>
+  </div>
+</div>
+<pre id="log"></pre>
+
+<script type="module">
+import { createMapEngine } from "./map2/engine.js";
+const $ = id => document.getElementById(id);
+const log = m => { $("log").textContent = (new Date().toISOString().slice(11,19)+"  "+m+"\n") + $("log").textContent; };
+
+const map = await createMapEngine($("map"));
+window.__map2 = map;                                  // the test harness reads this
+log("engine ready — world texture uploaded");
+
+map.on(e => log(e.type + ": " + e.key));
+
+setInterval(() => {
+  $("fps").textContent  = map.running ? map.fps : "idle (0 frames)";
+  $("run").textContent  = map.running ? "yes" : "no";
+  $("dest").textContent = map.active;
+  $("zoom").textContent = map.camera.zoom.toFixed(2);
+  $("tex").textContent  = map.textures;
+}, 250);
+
+document.querySelectorAll("[data-go]").forEach(b =>
+  b.addEventListener("click", () => map.enter(b.dataset.go)));
+
+$("cycle").addEventListener("click", async () => {
+  const seq = ["netherlands","world","thailand","world","china","world"];
+  const t0 = performance.now();
+  for (let i = 0; i < 5; i++) for (const k of seq) {
+    await map.enter(k, 900);
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  log("cycle ×5 done in " + Math.round((performance.now()-t0)/1000) + "s, textures=" + map.textures);
+});
+</script>
+</body></html>
