@@ -123,7 +123,11 @@ async function cut() {
       .png().toBuffer();
     parts.push({ input: buf, left: Math.round((l - lon0) * PPD), top: Math.round((lat1 - t) * PPD) });
   }
-  return sharp({ create: { width: w, height: h, channels: 3, background: "#000" } })
+  // limitInputPixels: a crop spanning two BMNG quadrants builds a canvas
+  // bigger than sharp's 268 MP default -- China at 94x60 deg and 240 px/deg
+  // is 325 MP -- and it refused the composite. The quadrant reads above
+  // already opt out; this is the same opt-out for the canvas they land on.
+  return sharp({ create: { width: w, height: h, channels: 3, background: "#000" }, limitInputPixels: false })
     .composite(parts).png().toBuffer();
 }
 
@@ -134,7 +138,7 @@ async function fitTone(cropBuf) {
   const px = m.width / 360, py = m.height / 180;
   const w = Math.max(8, Math.round((lon1 - lon0) * px)), h = Math.max(8, Math.round((lat1 - lat0) * py));
   const world = await sharp(WORLD).extract({ left: Math.round((lon0 + 180) * px), top: Math.round((90 - lat1) * py), width: w, height: h }).removeAlpha().raw().toBuffer();
-  const tile = await sharp(cropBuf).resize(w, h, { fit: "fill" }).removeAlpha().raw().toBuffer();
+  const tile = await sharp(cropBuf, { limitInputPixels: false }).resize(w, h, { fit: "fill" }).removeAlpha().raw().toBuffer();
   const lum = (b, i) => (0.299 * b[i * 3] + 0.587 * b[i * 3 + 1] + 0.114 * b[i * 3 + 2]) / 255;
   const st = [0, 0, 0], sw = [0, 0, 0]; let n = 0;
   for (let i = 0; i < w * h; i++) {
@@ -148,7 +152,7 @@ async function fitTone(cropBuf) {
 
 const crop = await cut();
 const scaled = target < PPD
-  ? await sharp(crop).resize(Math.round((lon1 - lon0) * target), Math.round((lat1 - lat0) * target)).png().toBuffer()
+  ? await sharp(crop, { limitInputPixels: false }).resize(Math.round((lon1 - lon0) * target), Math.round((lat1 - lat0) * target)).png().toBuffer()
   : crop;
 const tone = await fitTone(scaled);
 await mkdir(path.join(ROOT, "maps"), { recursive: true });
@@ -160,7 +164,7 @@ const out = path.join(ROOT, "maps", `${name}.jpg`);
 // keeps 7.04, for 0.68MB -> 1.05MB. 4:4:4 matters as much as the quality
 // number: at 4:2:0 the same crop kept only 1.94 of 4.29 CHROMA edge energy,
 // and on satellite terrain the colour variation IS the land's character.
-const info = await sharp(scaled).jpeg({ quality, mozjpeg: true, chromaSubsampling: "4:4:4" }).toFile(out);
+const info = await sharp(scaled, { limitInputPixels: false }).jpeg({ quality, mozjpeg: true, chromaSubsampling: "4:4:4" }).toFile(out);
 console.log(`\nwrote maps/${path.basename(out)}  ${info.width}x${info.height}  ${(info.size / 1048576).toFixed(2)} MB  ${(info.width / (lon1 - lon0)).toFixed(0)} px/deg\n`);
 console.log(`closeup: { closeupImage: "maps/${name}.jpg", bounds: [${lon0}, ${lon1}, ${lat0}, ${lat1}], px: ${Math.round(info.width / (lon1 - lon0))},
            tone: [{ slope: ${tone[0].slope}, intercept: 0 },
