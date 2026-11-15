@@ -25,7 +25,15 @@ const OLD_OVERLAYS = "#world-map-labels, #flight-path-svg, #thailand-route-svg, 
 
 const style = document.createElement("style");
 style.textContent = `
-  #world-map-bg, ${VF}, ${OLD_OVERLAYS} { opacity: 0 !important; pointer-events: none !important; }
+  /* The film and annotation layers are pure decoration and nothing measures
+     them, so they are removed outright rather than made transparent.
+     #world-map-bg is the exception and stays at opacity 0 on purpose: the old
+     engine projects by measuring its box, and display:none zeroes that box,
+     which breaks the very enterCountry() this adapter depends on to keep the
+     site's own view state honest. It is hidden, not disabled -- phase 11 is
+     what removes it. */
+  ${VF}, ${OLD_OVERLAYS} { display: none !important; }
+  #world-map-bg { opacity: 0 !important; pointer-events: none !important; }
   #map2-stage { position: fixed; inset: 0; z-index: -1; }
   #map2-flag { position: fixed; right: 12px; bottom: 12px; z-index: 11020;
     font: 500 10px/1 ui-monospace, Menlo, monospace; letter-spacing: .12em;

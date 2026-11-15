@@ -962,7 +962,21 @@ body.tour-detail-page #thailand-route-svg { display: none !important; }
    UNDER the vintage-film layers, so the grade, the scanlines, the halation
    and the grain all pass over it exactly as they pass over the map: it is
    photographed with the scene rather than pasted onto it. */
+/* THE LIST IS NO LONGER DRAWN ON THE MAP.
+   It and .hero-intro were two independently positioned fixed boxes both
+   anchored to the left gutter -- one centred, one bottom-aligned -- so at
+   1440x900 the country names (406-516) landed inside the headline's box
+   (461-665). Moving one of them only moves the collision to another window
+   size; the honest fix is that the opening frame carries ONE column.
+   The element stays in the DOM because it is the single code path into a
+   country: the browse sheet's cards and anything else that wants a country
+   dispatch a click on `#dest-panel-list .dest-item[data-country]`, and
+   HTMLElement.click() fires on a display:none element exactly as it does on
+   a painted one. The reader's route to the same choice is the hero's
+   "Yolculuğunu keşfet" button and the header's "Destinasyonlar", both of
+   which open the browse sheet that lists every destination. */
 #dest-panel {
+  display: none;
   position: fixed;
   left: clamp(20px, 3vw, 46px);
   top: 50%;
@@ -982,9 +996,9 @@ body.tour-detail-page #thailand-route-svg { display: none !important; }
   visibility: hidden;
   transition: opacity 0.55s ease, visibility 0.55s;
 }
-/* It belongs to the opening frame. Once the camera has left the world view
-   -- into a country or down to contact -- there is nothing left to choose. */
-body.at-world #dest-panel { opacity: 1; visibility: visible; }
+/* It belonged to the opening frame and is no longer painted there at all
+   (see the note above the #dest-panel rule). Left as a comment rather than a
+   live rule so the next reader does not re-add it by accident. */
 .dest-panel__head { padding: 0 0 10px 14px; }
 /* Quieter than the names by a long way: this is a caption, and the words under
    it are the content. */
@@ -6288,23 +6302,43 @@ body.th-noanim #thailand-route-svg { display: none; }
       top: 50%;
       transform: translateY(-50%);
       z-index: 9;
-      width: clamp(228px, 21vw, 288px);
-      padding: 1.05rem 1.15rem 0.95rem;
-      border-radius: 4px 18px 18px 4px;
-      opacity: 0;
+      width: clamp(244px, 22vw, 304px);
+      padding: 1.35rem 1.4rem 1.25rem;
+      border-radius: 3px 16px 16px 3px;
+      /* Same rule as .hero-intro: presence is `display`, not a fade. A fade-in
+         that cannot progress holds its first frame, so this card simply never
+         appeared whenever the document timeline stalled -- the mirror image
+         of the homepage headline that would not leave. Measured in the
+         preview pane: body.guided-only.th-deep set, .pkg-card computing
+         opacity 0 and visibility hidden, its two CSSTransitions both
+         "running" at currentTime 0. */
+      display: none;
       pointer-events: none;
-      visibility: hidden;
-      transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1), visibility 0.5s;
-      display: flex;
+      /* .tz-card -- the surface this shares with the map's own annotation
+         cards -- starts at opacity 0 because those are faded in from the
+         camera timeline. This card is not on that timeline any more, so it
+         states its own: fully opaque whenever it is displayed at all. */
+      opacity: 1;
       flex-direction: column;
-      gap: 0.35rem;
+      align-items: flex-start;
+      gap: 0;
+      text-align: left;
     }
     /* Shown only once the camera is actually in a country that sells the
        planner -- the same two flags the rest of this feature keys off. */
     body.guided-only.th-deep .pkg-card {
-      opacity: 1;
-      visibility: visible;
+      display: flex;
       pointer-events: auto;
+      /* Transform only, and no fill: a stalled animation leaves the card
+         six pixels left of home and fully legible, rather than invisible. */
+      animation: pkg-card-in 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+    @keyframes pkg-card-in {
+      from { transform: translateY(-50%) translateX(-6px); }
+      to   { transform: translateY(-50%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body.guided-only.th-deep .pkg-card { animation: none; }
     }
     body.view-tour .pkg-card,
     body.on-detail-page .pkg-card,
@@ -6324,79 +6358,81 @@ body.th-noanim #thailand-route-svg { display: none; }
        `body.guided-only.th-deep .pkg-card` is (0,3,1) and a plain
        `body.planner-open .pkg-card` is (0,2,1), so the first version of this
        rule lost and the card stayed lit beside the sheet. */
+    /* The card leaves outright while the planner sheet is open. It used to
+       slide out on the transition it no longer has; a dialog is modal, so the
+       card being gone is the correct state, not an animation. */
     body.guided-only.th-deep.planner-open .pkg-card,
     body.planner-open .pkg-card {
-      opacity: 0;
-      visibility: hidden;
+      display: none;
       pointer-events: none;
-      transform: translateY(-50%) translateX(-28px);
     }
-    @media (max-width: 759px) {
-      body.guided-only.th-deep.planner-open .pkg-card,
-      body.planner-open .pkg-card { transform: translateX(-50%) translateY(24px); }
-    }
+    /* Hover lifts the edge, not the position: a transform here fought the
+       entrance animation for the same property. */
     .pkg-card:hover {
-      transform: translateY(-50%) translateX(4px);
-      border-color: rgba(201, 122, 69, 0.5);
+      border-color: rgba(201, 122, 69, 0.55);
+      box-shadow: 0 14px 38px rgba(14, 11, 7, 0.3);
     }
+    /* Four sizes, four jobs: index, name, promise, kind. Spacing does the
+       grouping, so there is nothing here to draw a line or a box around --
+       the index and the name belong together, the sentence sits apart, the
+       kind of tour is a caption under it. */
     .pkg-card__n {
       font-family: var(--font-display);
-      font-size: 0.68rem;
-      letter-spacing: 0.22em;
+      font-size: 0.62rem;
+      letter-spacing: 0.3em;
       color: var(--terracotta-ink);
       font-weight: 700;
+      opacity: 0.85;
     }
     .pkg-card__title {
+      margin-top: 0.42rem;
       font-family: var(--font-display);
-      font-size: 1.32rem;
-      line-height: 1.12;
-      color: var(--ink);
+      font-size: 1.52rem;
+      line-height: 1.08;
+      letter-spacing: 0.005em;
+      color: #22201c;
     }
     .pkg-card__desc {
-      font-size: 0.78rem;
-      line-height: 1.5;
-      color: var(--text-soft);
+      margin-top: 0.7rem;
+      font-size: 0.82rem;
+      line-height: 1.55;
+      color: #4a453d;
     }
+    /* Was teal on paper -- the one colour on the card that was neither the
+       ink nor the accent, and the weakest contrast on it. Now it is the same
+       muted ink as the availability line, which is what it is: a caption. */
     .pkg-card__tag {
+      margin-top: 0.85rem;
+      font-size: 0.56rem;
+      letter-spacing: 0.22em;
+      font-weight: 700;
+      color: #7b7366;
+    }
+    /* An action the reader can see is an action. It used to be 0.6rem of
+       terracotta text under a hairline, which reads as a caption, not a
+       button. */
+    .pkg-card__cta {
+      margin-top: 1.1rem;
+      align-self: stretch;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      margin-top: 0.3rem;
-      font-size: 0.56rem;
-      letter-spacing: 0.2em;
+      justify-content: center;
+      padding: 0.68rem 0.9rem;
+      border-radius: 2px;
+      background: var(--terracotta-ink, #a8452a);
+      color: #fff6ec;
+      font-size: 0.62rem;
+      letter-spacing: 0.15em;
       font-weight: 700;
-      color: var(--teal);
+      transition: background 0.22s ease;
     }
-    /* The one moving thing on the card: a slow pulse that says "on demand"
-       without a badge. One compositor-only animation, paused with the rest of
-       the page when the reader asks for less motion. */
-    .pkg-card__dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--terracotta);
-      animation: pkgPulse 2.8s ease-in-out infinite;
-    }
-    @keyframes pkgPulse {
-      0%, 100% { opacity: 0.35; transform: scale(0.85); }
-      50%      { opacity: 1;    transform: scale(1); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .pkg-card__dot { animation: none; opacity: 0.8; }
-    }
-    .pkg-card__cta {
-      margin-top: 0.55rem;
-      padding-top: 0.55rem;
-      border-top: 1px solid var(--rule);
-      font-size: 0.6rem;
-      letter-spacing: 0.16em;
-      font-weight: 700;
-      color: var(--terracotta-ink);
-    }
+    .pkg-card:hover .pkg-card__cta,
+    .pkg-card:focus-visible .pkg-card__cta { background: #c2542f; }
     .pkg-card__avail {
+      margin-top: 0.7rem;
       font-size: 0.58rem;
       letter-spacing: 0.02em;
-      color: var(--text-help);
+      color: #7b7366;
     }
     @media (max-width: 759px) {
       .pkg-card {
@@ -7716,11 +7752,8 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     <span class="pkg-card__n">01</span>
     <span class="pkg-card__title" id="pkgCardTitle" data-tr="Hollanda" data-en="The Netherlands">Hollanda</span>
     <span class="pkg-card__desc" data-tr="Kendi tarihlerin. Kendi şehirlerin. Kendi maceran." data-en="Your dates. Your cities. Your own adventure.">Kendi tarihlerin. Kendi şehirlerin. Kendi maceran.</span>
-    <span class="pkg-card__tag">
-      <span class="pkg-card__dot" aria-hidden="true"></span>
-      <span data-tr="KİŞİYE ÖZEL TUR" data-en="CUSTOMIZABLE TOUR">KİŞİYE ÖZEL TUR</span>
-    </span>
-    <span class="pkg-card__cta" data-tr="TURUNU PLANLA →" data-en="PLAN YOUR TRIP →">TURUNU PLANLA →</span>
+    <span class="pkg-card__tag" data-tr="KİŞİYE ÖZEL TUR" data-en="CUSTOMIZABLE TOUR">KİŞİYE ÖZEL TUR</span>
+    <span class="pkg-card__cta" data-tr="YOLCULUĞUNU PLANLA →" data-en="PLAN YOUR JOURNEY →">YOLCULUĞUNU PLANLA →</span>
     <span class="pkg-card__avail" data-tr="Talebe göre · tarihler onaya tabi" data-en="On demand · dates subject to confirmation">Talebe göre · tarihler onaya tabi</span>
   </button>
 
@@ -7980,13 +8013,19 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
        Fixed over the map and pointer-events:none, so it adds no document
        height -- the scroll range IS the camera's contact leg -- and never
        intercepts a map click. -->
+  <!-- The opening frame's one column. Four things in one flow, in reading
+       order: label, headline, sentence, action. They are in a single flow
+       container on purpose -- the destination list and this block used to be
+       two independently positioned fixed boxes both claiming the left gutter,
+       and at 1440x900 the names sat on top of the headline (list 406-516,
+       headline 461-665). Nothing here can overlap anything else here. -->
   <div class="hero-intro" id="heroIntro">
-    <p class="hero-intro__eyebrow i18n" data-tr="Kıbrıslı Gezgin" data-en="The Cypriot Traveller">Kıbrıslı Gezgin</p>
+    <p class="hero-intro__eyebrow i18n" data-tr="Destinasyonlar" data-en="Destinations">Destinasyonlar</p>
     <h1 class="hero-intro__title i18n" data-tr="Nereye gittiğini biliyorsun. Yolculuğu bilmiyorsun." data-en="The destination is known. The journey is a surprise.">Nereye gittiğini biliyorsun. Yolculuğu bilmiyorsun.</h1>
-    <p class="hero-intro__lede i18n" data-tr="Günlük programı bize bırak. Haritadan bir ülke seç; gerisi gün gün açılsın." data-en="Leave the daily plan to us. Pick a country on the map — the rest unfolds day by day.">Günlük programı bize bırak. Haritadan bir ülke seç; gerisi gün gün açılsın.</p>
+    <p class="hero-intro__lede i18n" data-tr="Bir ülke seç. Yolculuğun detaylarını keşfet." data-en="Choose a country. Discover the journey it holds.">Bir ülke seç. Yolculuğun detaylarını keşfet.</p>
     <button type="button" class="hero-intro__cta" data-open-browse>
-      <span class="i18n" data-tr="Rotaları keşfet" data-en="Discover the journeys">Rotaları keşfet</span>
-      <span aria-hidden="true">&#8594;</span>
+      <span class="i18n" data-tr="Yolculuğunu keşfet" data-en="Discover your journey">Yolculuğunu keşfet</span>
+      <span class="hero-intro__cta-arrow" aria-hidden="true">&#8594;</span>
     </button>
   </div>
 
@@ -23986,41 +24025,112 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     @media (max-width: 860px) { .site-nav { display: none; } }
 
     /* ---- hero intro over the map ---- */
+    /* VISIBILITY IS `display`, NOT A FADE-OUT.
+       This block used to leave on an opacity transition. A transition only
+       finishes if the document timeline is running, so any state that stalls
+       it -- a backgrounded tab, an embedded preview pane, a second state
+       change landing mid-fade -- left the homepage headline sitting on top of
+       a country map at full opacity, with nothing in the DOM saying it was
+       meant to be gone. Measured in the preview pane:
+       document.timeline.currentTime stuck at 0, 29 transitions all reporting
+       playState "running" at currentTime 0, .hero-intro computing opacity 1
+       while body.at-world was already false.
+       So the hide is `display: none` and it is instant. The fade only runs on
+       the way IN, where a stalled transition leaves the element display:none
+       -- invisible, which is the safe way to fail. */
     .hero-intro {
-      position: fixed; left: clamp(18px, 4vw, 64px); bottom: clamp(74px, 12vh, 132px);
-      z-index: 11005; max-width: min(30rem, 68vw);
+      display: none;
+      position: fixed; left: clamp(18px, 4vw, 64px); bottom: clamp(76px, 12vh, 132px);
+      z-index: 11005; max-width: min(32rem, 70vw);
       pointer-events: none;           /* never steals a click from the map */
-      opacity: 0; transform: translateY(10px); visibility: hidden;
-      transition: opacity 0.6s ease, transform 0.6s ease, visibility 0.6s;
+    }
+    /* A scrim, not a panel. The headline sits over a map that carries its own
+       city names, and two sets of type in one place is the overlap this round
+       is about -- Cartagena was landing on the same line as the eyebrow. This
+       is a soft fall-off anchored to the lower-left corner, so the map still
+       reads through it and nothing gets a visible edge or a box. It ends well
+       inside the column, which is why it is drawn from the corner rather than
+       sized to the text. */
+    body.at-world .hero-intro::before {
+      content: "";
+      position: fixed; inset: auto auto 0 0;
+      width: min(780px, 62vw); height: min(640px, 78vh);
+      z-index: -1; pointer-events: none;
+      background: radial-gradient(118% 100% at 0% 100%,
+        rgba(10, 8, 5, 0.72) 0%, rgba(10, 8, 5, 0.52) 34%,
+        rgba(10, 8, 5, 0.22) 62%, rgba(10, 8, 5, 0) 84%);
     }
     /* Only on the opening frame. Once the camera has left for a country or
        the contact leg, the map is no longer something to explain. */
-    body.at-world .hero-intro { opacity: 1; transform: none; visibility: visible; }
-    body.view-tour .hero-intro, body.planner-open .hero-intro { opacity: 0; visibility: hidden; }
+    /* The entrance animates POSITION ONLY, never opacity. An animation that
+       cannot progress holds its first keyframe for ever, so animating opacity
+       from 0 means a stalled timeline renders this column invisible -- the
+       same class of bug as fading it out, pointed the other way. Holding
+       `translateY(10px)` at full opacity is readable, in the right place to
+       within ten pixels, and wrong in a way nobody would notice. */
+    body.at-world .hero-intro {
+      display: block;
+      animation: hero-intro-in 0.55s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+    }
+    body.view-tour .hero-intro, body.planner-open .hero-intro { display: none; }
+    /* Six pixels, not ten. The offset has to be small enough that a stalled
+       animation holding its first keyframe is invisible rather than merely
+       harmless -- which is the state an embedded preview pane renders in. */
+    @keyframes hero-intro-in {
+      from { transform: translateY(6px); }
+      to   { transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body.at-world .hero-intro { animation: none; }
+    }
+    /* One shadow per line, not three. The map behind the type is already
+       darkened by the vignette; stacking a halo on top of a drop shadow on
+       top of a glow was what made this column read as muddy. */
     .hero-intro__eyebrow {
-      margin: 0 0 0.7rem; font-size: 0.68rem; letter-spacing: 0.22em; text-transform: uppercase;
-      color: #f1e4cc; text-shadow: 0 1px 2px rgba(14, 11, 7, 0.9);
+      margin: 0 0 0.85rem; font-size: 0.64rem; letter-spacing: 0.26em; text-transform: uppercase;
+      color: #e8d9bd; text-shadow: 0 1px 3px rgba(14, 11, 7, 0.85);
     }
     .hero-intro__title {
       margin: 0; font-family: "Libre Baskerville", Georgia, serif; font-weight: 400;
-      font-size: clamp(1.7rem, 3.4vw, 2.9rem); line-height: 1.1; color: #fdf6e6;
-      text-shadow: 0 2px 5px rgba(14, 11, 7, 0.9), 0 0 16px rgba(14, 11, 7, 0.6);
+      font-size: clamp(1.7rem, 3.3vw, 2.85rem); line-height: 1.16; color: #fdf6e6;
+      max-width: 15ch;
+      text-shadow: 0 2px 10px rgba(14, 11, 7, 0.92);
     }
     .hero-intro__lede {
-      margin: 0.9rem 0 0; font-size: 0.95rem; line-height: 1.6; color: #efe3ce; max-width: 32ch;
-      text-shadow: 0 1px 3px rgba(14, 11, 7, 0.92), 0 0 10px rgba(14, 11, 7, 0.6);
+      margin: 1.05rem 0 0; font-size: 0.95rem; line-height: 1.6; color: #e9dcc5; max-width: 34ch;
+      text-shadow: 0 1px 4px rgba(14, 11, 7, 0.9);
     }
+    /* The one obvious next action on the page, so it is a filled button, not
+       an outline over a photograph. */
     .hero-intro__cta {
       pointer-events: auto;           /* the one thing here that IS clickable */
-      margin-top: 1.4rem; display: inline-flex; align-items: center; gap: 0.6rem;
-      padding: 0.8rem 1.3rem; border: 1px solid rgba(253, 246, 230, 0.55);
-      background: rgba(20, 16, 10, 0.42); color: #fdf6e6; cursor: pointer;
-      font-family: inherit; font-size: 0.74rem; letter-spacing: 0.14em; text-transform: uppercase;
-      transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+      margin-top: 1.7rem; display: inline-flex; align-items: center; gap: 0.75rem;
+      padding: 0.95rem 1.6rem; border: 1px solid var(--terracotta-ink, #a8452a);
+      background: var(--terracotta-ink, #a8452a); color: #fff5e6; cursor: pointer;
+      font-family: inherit; font-size: 0.76rem; font-weight: 600;
+      letter-spacing: 0.16em; text-transform: uppercase;
+      box-shadow: 0 6px 22px rgba(14, 11, 7, 0.42);
+      transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
       backdrop-filter: none;          /* deliberately not: see the GPU notes */
     }
-    .hero-intro__cta:hover { background: var(--terracotta-ink, #a8452a); border-color: var(--terracotta-ink, #a8452a); color: #fff; }
-    @media (max-width: 760px) { .hero-intro { bottom: auto; top: clamp(78px, 14vh, 120px); max-width: none; right: clamp(18px, 4vw, 64px); } }
+    .hero-intro__cta-arrow { transition: transform 0.25s ease; }
+    .hero-intro__cta:hover, .hero-intro__cta:focus-visible {
+      background: #c2542f; border-color: #c2542f;
+      box-shadow: 0 8px 26px rgba(14, 11, 7, 0.52);
+    }
+    .hero-intro__cta:hover .hero-intro__cta-arrow,
+    .hero-intro__cta:focus-visible .hero-intro__cta-arrow { transform: translateX(4px); }
+    @media (max-width: 1100px) { .hero-intro__title { max-width: 13ch; } }
+    @media (max-height: 740px) {
+      .hero-intro { bottom: clamp(56px, 8vh, 96px); }
+      .hero-intro__title { font-size: clamp(1.5rem, 2.8vw, 2.2rem); }
+      .hero-intro__lede { margin-top: 0.8rem; }
+      .hero-intro__cta { margin-top: 1.1rem; padding: 0.8rem 1.35rem; }
+    }
+    @media (max-width: 760px) {
+      .hero-intro { bottom: auto; top: clamp(86px, 14vh, 120px); max-width: none; right: clamp(18px, 4vw, 64px); }
+      .hero-intro__title { max-width: none; }
+    }
 
     /* ---- destination browser (a fixed sheet, like the planner) ---- */
     .browse { position: fixed; inset: 0; z-index: 11050; display: grid; place-items: center; padding: clamp(12px, 3vw, 40px); }
