@@ -2448,6 +2448,23 @@ body.th-noanim #thailand-route-svg { display: none; }
        same inclusions it carried are in the planner's own step 4. Taking it
        out of the flow closes the 873px gap, so the contact stop is reached
        directly. Delete this rule to put the section back on the page. */
+    /* THE GATE WAS WRONG (2026-11-20). The rule above was correct about what
+       to do and wrong about when. `guided-only` is set from the camera when a
+       country with a planner is SELECTED -- so at the world view, which is
+       where the homepage scroll actually starts, the class is absent, the
+       rule never fires, and all 873px went straight back into the camera's
+       leg. Measured on the live desktop homepage: guided-only false,
+       #curated-section display block, height 873, in flow, top 1069, inside a
+       leg that runs scrollY 0 -> contact. That is precisely the section the
+       reader is dragged through without a stop, which this file had already
+       described and believed it had removed.
+       So it is keyed to the HOME VIEW, which is true whenever the cinematic
+       is on screen, rather than to which country happens to be selected.
+       `display: none` and not opacity: the 873px has to leave the layout or
+       the gap stays in the scroll. contactY is measured from #cam-end, so the
+       camera's leg re-derives its own length from the shorter document with
+       no other change. Delete these two rules to put the section back. */
+    body.view-home #curated-section,
     body.guided-only #curated-section { display: none; }
     /* On the card-first page the package card in the grid opens the planner,
        so the teaser section is redundant there too. */
@@ -3950,7 +3967,13 @@ body.th-noanim #thailand-route-svg { display: none; }
          browser's scroll anchoring shifts the page to compensate for the
          height change, which moved the reader off the contact stop. */
       overflow-anchor: none;
-      margin-top: 40px;
+      /* No margin here. The camera's finish line (#cam-end) sits immediately
+         above this section, so contactY IS this section's top: 40px of margin
+         put 40px of page background in the top of the viewport at the final
+         stop and left the last 40px of the document unreachable, because the
+         cinematic can only scroll as far as contactY. The margin existed to
+         separate this section from the surprise sections that used to sit
+         between it and the finish line; they are gone. */
       padding: 0 1.25rem 60px;
       display: flex;
       flex-direction: column;
@@ -5264,8 +5287,8 @@ body.th-noanim #thailand-route-svg { display: none; }
     body.cursor-plane-active :is(button, [role="button"]):is(:disabled, [aria-disabled="true"], .tour-card--sold-out) * {
       cursor: not-allowed !important;
     }
-    body.cursor-plane-active:has(:is(a[href], button, select, summary, label[for], [role="button"], [role="tab"], .tour-cards-grid, .price-card, .contact-form-container, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), [contenteditable="true"]):hover) :is(.cursor-plane, .cursor-wake),
-    body.cursor-plane-active:is(.view-tour, .departure-open, .modal-open, .day-modal-open) :is(.cursor-plane, .cursor-wake) {
+    body.cursor-plane-active:has(:is(a[href], button, select, summary, label[for], [role="button"], [role="tab"], .tour-cards-grid, .price-card, .contact-form-container, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), [contenteditable="true"]):hover) .cursor-plane,
+    body.cursor-plane-active:is(.view-tour, .departure-open, .modal-open, .day-modal-open) .cursor-plane {
       opacity: 0;
     }
 
@@ -5765,16 +5788,8 @@ body.th-noanim #thailand-route-svg { display: none; }
       display: none;
     }
     html.crt-tube .crt-frame { display: block; }
-    .cursor-wake {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 10998;
-    }
     @media (hover: none) and (pointer: coarse) {
-      .cursor-plane, .cursor-wake { display: none; }
+      .cursor-plane { display: none; }
       body.cursor-plane-active,
       body.cursor-plane-active * { cursor: auto !important; }
     }
@@ -7786,7 +7801,13 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       </div>
         <nav class="site-nav" id="siteNav" aria-label="Ana menü" data-i18n-attr="aria-label" data-tr-aria-label="Ana menü" data-en-aria-label="Main menu">
           <button type="button" class="site-nav__link" data-open-browse><span class="i18n" data-tr="Destinasyonlar" data-en="Destinations">Destinasyonlar</span></button>
-          <a class="site-nav__link" href="#curated-section"><span class="i18n" data-tr="Deneyimler" data-en="Experiences">Deneyimler</span></a>
+          <!-- Was href="#curated-section". That section no longer lays out on
+               the home view (see the rule that hides it), so the link had no
+               destination. Its whole purpose was to open the planner -- its
+               own CTA was data-open-planner -- so this goes there directly:
+               same destination, one step fewer. .site-nav__link already
+               styles a <button> (Destinasyonlar is one), so nothing moves. -->
+          <button type="button" class="site-nav__link" data-open-planner><span class="i18n" data-tr="Deneyimler" data-en="Experiences">Deneyimler</span></button>
           <a class="site-nav__link" href="#contactFormSection"><span class="i18n" data-tr="İletişim" data-en="Contact">İletişim</span></a>
         </nav>
       <div class="site-top__end">
@@ -8021,8 +8042,15 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
        headline 461-665). Nothing here can overlap anything else here. -->
   <div class="hero-intro" id="heroIntro">
     <p class="hero-intro__eyebrow i18n" data-tr="Destinasyonlar" data-en="Destinations">Destinasyonlar</p>
-    <h1 class="hero-intro__title i18n" data-tr="Nereye gittiğini biliyorsun. Yolculuğu bilmiyorsun." data-en="The destination is known. The journey is a surprise.">Nereye gittiğini biliyorsun. Yolculuğu bilmiyorsun.</h1>
-    <p class="hero-intro__lede i18n" data-tr="Bir ülke seç. Yolculuğun detaylarını keşfet." data-en="Choose a country. Discover the journey it holds.">Bir ülke seç. Yolculuğun detaylarını keşfet.</p>
+    <!-- A <p>, NOT an <h1>. The document's heading is the visually-hidden
+         <h1> above the header, which carries the descriptive title for search
+         and screen readers; the comment there says the page gets exactly one.
+         This line is the visible tagline over the map, and making it a second
+         <h1> (which it briefly was) gave the home view three on one document
+         and put an <h2> ahead of the first heading in the reading order. The
+         class carries every bit of the styling, so nothing moves. -->
+    <p class="hero-intro__title i18n" data-tr="Nereye? Ben gezeceğim, sen geleceksin." data-en="Where to? I'm going — and you're coming.">Nereye? Ben gezeceğim, sen geleceksin.</p>
+    <p class="hero-intro__lede i18n" data-tr="Haritadan bir ülke seç. Gerisini bana bırak." data-en="Pick a country on the map. Leave the rest to me.">Haritadan bir ülke seç. Gerisini bana bırak.</p>
     <button type="button" class="hero-intro__cta" data-open-browse>
       <span class="i18n" data-tr="Yolculuğunu keşfet" data-en="Discover your journey">Yolculuğunu keşfet</span>
       <span class="hero-intro__cta-arrow" aria-hidden="true">&#8594;</span>
@@ -8290,7 +8318,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     <div class="tour-grid">
       <div class="tour-main">
         <nav class="breadcrumb" aria-label="Sayfa konumu">
-          <a href="#">Gezeceyik</a>
+          <a href="/">Gezeceyik</a>
           <span aria-hidden="true"> › </span>
           <a href="#" data-tr="Yurtdışı Turları" data-en="International Tours">Yurtdışı Turları</a>
           <span aria-hidden="true"> › </span>
@@ -8514,103 +8542,24 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
   </div>
   </div>
 
-  <!-- The camera's finish line. The cinematic maps scroll 0..contactY onto its
-       legs, and contactY used to be "wherever #contactFormSection happens to
-       be" -- so adding any section above contact silently retimed the whole
-       flight. The camera now ends HERE instead, at the point contact occupied
-       before the surprise sections existed, which keeps every leg exactly the
-       length it is today. Everything below this line is an ordinary page. -->
+  <!-- The camera's finish line. The cinematic maps scroll 0..contactY onto
+       its legs, and contactY is measured from HERE.
+
+       This sentinel was introduced when the surprise sections were added
+       below it, on the assumption that "everything below this line is an
+       ordinary page". It was not: html.gz-cinematic sets overflow:hidden for
+       the whole life of the homepage, so the document cannot scroll on its
+       own and the cinematic is the only thing that ever moves it. Past its
+       last stop nothing moved the page at all -- measured by walking the real
+       scroll, the page dead-ended at y=1930 and 258 further wheel events moved
+       it zero pixels, leaving 3155px (62% of the document) unreachable, the
+       contact form included. Those sections are gone, so the finish line sits
+       immediately above the contact section again, as it did before them.
+
+       KEEP THIS SENTINEL ZERO-HEIGHT AND KEEP IT HERE. onScroll reads it for
+       `past-map`, and anything inserted between it and the footer becomes
+       unreachable for exactly the same reason. -->
   <div id="cam-end" aria-hidden="true"></div>
-  <!-- ==================================================================
-       THE SURPRISE. Everything below sits past #cam-end, so the cinematic
-       above is untouched: this is an ordinary scrolling page over a parked
-       map. Opaque paper on purpose -- the contrast between the vintage map
-       and a clean contemporary column is the point.
-       ================================================================== -->
-  <div class="sp">
-
-    <section class="sp-how" aria-labelledby="spHowTitle">
-      <div class="sp-wrap">
-        <p class="sp-eyebrow i18n" data-tr="Nasıl işliyor" data-en="How it works">Nasıl işliyor</p>
-        <h2 class="sp-h2" id="spHowTitle"><span class="i18n" data-tr="Üç adım, tek sürpriz." data-en="Three steps, one surprise.">Üç adım, tek sürpriz.</span></h2>
-        <ol class="sp-steps">
-          <li class="sp-step">
-            <span class="sp-step__n">01</span>
-            <h3 class="sp-step__t i18n" data-tr="Nereye gideceğini seç" data-en="Choose your destination">Nereye gideceğini seç</h3>
-            <p class="sp-step__p i18n" data-tr="Ülkeyi ve nasıl bir deneyim istediğini söyle. Gerisini biz kuruyoruz." data-en="Tell us the country and the kind of experience you want. We build the rest.">Ülkeyi ve nasıl bir deneyim istediğini söyle. Gerisini biz kuruyoruz.</p>
-          </li>
-          <li class="sp-step">
-            <span class="sp-step__n">02</span>
-            <h3 class="sp-step__t i18n" data-tr="Programı bize bırak" data-en="Leave the itinerary to us">Programı bize bırak</h3>
-            <p class="sp-step__p i18n" data-tr="Uçuş, konaklama, ulaşım ve bütçe baştan belli. Günlerin içine ne koyduğumuz belli değil." data-en="Flights, stay, transport and cost are clear from the start. What goes inside the days is not.">Uçuş, konaklama, ulaşım ve bütçe baştan belli. Günlerin içine ne koyduğumuz belli değil.</p>
-          </li>
-          <li class="sp-step">
-            <span class="sp-step__n">03</span>
-            <h3 class="sp-step__t i18n" data-tr="Akışına bırak" data-en="Go with the flow">Akışına bırak</h3>
-            <p class="sp-step__p i18n" data-tr="Her gün sırası geldiğinde açılır. Planı takip etmezsin — deneyimi takip edersin." data-en="Each day opens when its turn comes. You don't follow a plan — you follow the experience.">Her gün sırası geldiğinde açılır. Planı takip etmezsin — deneyimi takip edersin.</p>
-          </li>
-        </ol>
-      </div>
-    </section>
-
-    <section class="sp-reveal" aria-labelledby="spRevealTitle">
-      <div class="sp-wrap">
-        <p class="sp-eyebrow sp-eyebrow--light i18n" data-tr="Sürpriz" data-en="The surprise">Sürpriz</p>
-        <h2 class="sp-h2 sp-h2--light" id="spRevealTitle"><span class="i18n" data-tr="Günler sırası geldiğinde açılır." data-en="The days open when their turn comes.">Günler sırası geldiğinde açılır.</span></h2>
-        <p class="sp-lede sp-lede--light i18n" data-tr="Bir karta dokun — ama tamamını bekleme." data-en="Touch a card — but don't expect the whole thing.">Bir karta dokun — ama tamamını bekleme.</p>
-        <div class="sp-days" id="spDays"></div>
-        <p class="sp-note i18n" data-tr="Bu ipuçları fikir vermek için; belirli bir aktivite sözü değil. Gerçek program rotaya göre değişir." data-en="These hints are illustrative, not a promise of specific activities. The real programme varies by route.">Bu ipuçları fikir vermek için; belirli bir aktivite sözü değil. Gerçek program rotaya göre değişir.</p>
-      </div>
-    </section>
-
-    <section class="sp-expect" aria-labelledby="spExpectTitle">
-      <div class="sp-wrap">
-        <p class="sp-eyebrow i18n" data-tr="Ne bekleyebilirsin" data-en="What to expect">Ne bekleyebilirsin</p>
-        <h2 class="sp-h2" id="spExpectTitle"><span class="i18n" data-tr="Sürpriz, körlemesine demek değil." data-en="A surprise is not the same as booking blind.">Sürpriz, körlemesine demek değil.</span></h2>
-        <div class="sp-cols">
-          <div>
-            <p class="sp-sub i18n" data-tr="Karşına çıkabilecekler" data-en="What you may run into">Karşına çıkabilecekler</p>
-            <ul class="sp-tags">
-              <li class="i18n" data-tr="Yerel kültür" data-en="Local culture">Yerel kültür</li>
-              <li class="i18n" data-tr="Yemek" data-en="Food">Yemek</li>
-              <li class="i18n" data-tr="Doğa" data-en="Nature">Doğa</li>
-              <li class="i18n" data-tr="Açık hava" data-en="Outdoors">Açık hava</li>
-              <li class="i18n" data-tr="Saklı yerler" data-en="Hidden places">Saklı yerler</li>
-              <li class="i18n" data-tr="Yeni insanlar" data-en="New people">Yeni insanlar</li>
-              <li class="i18n" data-tr="Boş zaman" data-en="Free time">Boş zaman</li>
-            </ul>
-            <p class="sp-fine i18n" data-tr="Hangilerinin, hangi sırayla geleceği önceden paylaşılmaz." data-en="Which ones, and in what order, is not shared in advance.">Hangilerinin, hangi sırayla geleceği önceden paylaşılmaz.</p>
-          </div>
-          <div>
-            <p class="sp-sub i18n" data-tr="Rezervasyondan önce her zaman bilirsin" data-en="You always know before booking">Rezervasyondan önce her zaman bilirsin</p>
-            <ul class="sp-known">
-              <li class="i18n" data-tr="Destinasyon ve süre" data-en="Destination and duration">Destinasyon ve süre</li>
-              <li class="i18n" data-tr="Konaklama ve ulaşım düzeni" data-en="Accommodation and transport">Konaklama ve ulaşım düzeni</li>
-              <li class="i18n" data-tr="Dahil olanlar ve olmayanlar" data-en="What is included and excluded">Dahil olanlar ve olmayanlar</li>
-              <li class="i18n" data-tr="Tempo ve fiziksel zorluk" data-en="Pace and physical difficulty">Tempo ve fiziksel zorluk</li>
-              <li class="i18n" data-tr="Fiyat ve rezervasyon koşulları" data-en="Price and booking conditions">Fiyat ve rezervasyon koşulları</li>
-            </ul>
-            <p class="sp-fine i18n" data-tr="Sürpriz günlük programla ilgilidir — rezervasyon bilgilerinle değil." data-en="The surprise concerns the daily programme — never your booking information.">Sürpriz günlük programla ilgilidir — rezervasyon bilgilerinle değil.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="sp-cta" aria-labelledby="spCtaTitle">
-      <div class="sp-wrap sp-wrap--centre">
-        <h2 class="sp-cta__t" id="spCtaTitle">
-          <span class="i18n" data-tr="Sırada ne olduğunu bilmene gerek yok." data-en="You don't need to know what's next.">Sırada ne olduğunu bilmene gerek yok.</span><br />
-          <em class="i18n" data-tr="Sadece orada olman yeterli." data-en="You just need to be there.">Sadece orada olman yeterli.</em>
-        </h2>
-        <div class="sp-cta__row">
-          <button type="button" class="sp-btn" data-open-browse><span class="i18n" data-tr="Rotaları gör" data-en="See the journeys">Rotaları gör</span></button>
-          <a class="sp-btn sp-btn--ghost" href="#contactFormSection"><span class="i18n" data-tr="Bize yaz" data-en="Talk to us">Bize yaz</span></a>
-        </div>
-      </div>
-    </section>
-
-  </div>
-
   <footer class="contact">
     <section class="contact-section contact-form-section" id="contactFormSection">
       <div class="contact-form-container contact-form-inner">
@@ -23590,7 +23539,6 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     <feComponentTransfer in="glow" result="glowA" id="vf-halo-a"><feFuncA type="linear" slope="0.42"/></feComponentTransfer>
     <feBlend in="glowA" in2="SourceGraphic" mode="screen"/>
   </filter></svg>
-  <canvas id="cursorWake" class="cursor-wake" aria-hidden="true"></canvas>
   <div id="cursorPlane" class="cursor-plane">
     <!-- A twin-engine airliner seen from above, nose up (the rotation maths
          below assumes nose-up). Same 24-unit box and extents as the stock
@@ -23640,9 +23588,6 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         if (!mouseVisible) {
           cursorPlane.classList.add('visible');
           mouseVisible = true;
-          // The pointer has just appeared (first move, or back from outside
-          // the window): start the trail here, not from wherever it was.
-          emitX = mouseX; emitY = mouseY;
         }
 
         const dx = mouseX - lastMouseX;
@@ -23694,8 +23639,10 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         cursorPlane.style.transform =
           'translate(-50%, -50%) translate(' + mouseX + 'px, ' + mouseY +
           'px) rotate(' + currentAngle.toFixed(1) + 'deg)';
-        const disturbed = stepWake(now);
-        if (Math.abs(diff) > 0.05 || disturbed) requestAnimationFrame(tick);
+        // Position is written above on every frame and every mousemove
+        // re-wakes this loop, so sleeping as soon as the turn has settled
+        // still leaves the plane exactly on the pointer.
+        if (Math.abs(diff) > 0.05) requestAnimationFrame(tick);
         else { planeAwake = false; planeAt = 0; }
       }
       function wakePlane() {
@@ -23706,210 +23653,16 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       // No kick at load: the plane is not shown until the first mousemove,
       // and that same event wakes the loop.
 
-      // ---- The wake ---------------------------------------------------------
-      // Air the plane has just pushed through, drawn on one canvas from the
-      // loop above. Screen space is the air: it stands still, the plane moves
-      // through it, and what it leaves behind stays roughly where it was
-      // made and dissipates there. Three things make it read as air and not
-      // as a line:
-      //   * it is laid by a point that follows the cursor with a ~65ms lag,
-      //     so it sits astern of the plane, cuts the corners of the raw path
-      //     and keeps flowing for a moment after the hand stops;
-      //   * every parcel keeps a little of the plane's motion (entrainment,
-      //     proportional to speed) and is pushed off to one side, alternating
-      //     -- the two lobes of a vortex pair -- then drifts on a curl-noise
-      //     field whose grip grows with age, so the core near the plane is
-      //     tight and the tail breaks up into wisps;
-      //   * a parcel is spawned per few px travelled, not per event or per
-      //     frame, so a slow pass leaves a short calm wake and a fast one a
-      //     longer, more stretched one, with nothing to tune per speed.
-      // Two grain sizes of the same phenomenon: fine, bright, short-lived
-      // parcels for the defined core, and fewer coarse, faint, longer-lived
-      // ones that carry the diffuse tail. Fixed pool, typed arrays, one cached
-      // sprite: nothing is allocated while it runs.
-      const wakeCanvas = document.getElementById('cursorWake');
-      const wctx = wakeCanvas && wakeCanvas.getContext('2d');
-      const N = 320;
-      const W = {
-        x: new Float32Array(N), y: new Float32Array(N),
-        vx: new Float32Array(N), vy: new Float32Array(N),
-        age: new Float32Array(N), life: new Float32Array(N),
-        r0: new Float32Array(N), peak: new Float32Array(N),
-        turb: new Float32Array(N), kind: new Uint8Array(N)
-      };
-      let alive = 0;
-      // One soft parcel, drawn once. The old puffs' colour: white centre
-      // cooling to the map's pale blue at the rim.
-      const SPR = 64;
-      const sprite = document.createElement('canvas');
-      sprite.width = sprite.height = SPR;
-      (function () {
-        const c = sprite.getContext('2d');
-        const g = c.createRadialGradient(SPR / 2, SPR / 2, 0, SPR / 2, SPR / 2, SPR / 2);
-        g.addColorStop(0, 'rgba(255,255,255,1)');
-        g.addColorStop(0.32, 'rgba(232,239,244,0.62)');
-        g.addColorStop(0.68, 'rgba(198,212,222,0.16)');
-        g.addColorStop(1, 'rgba(188,203,214,0)');
-        c.fillStyle = g;
-        c.fillRect(0, 0, SPR, SPR);
-      })();
-      let cw = 0, ch = 0, cdpr = 1;
-      function fitWake() {
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
-        const w = window.innerWidth, h = window.innerHeight;
-        if (w === cw && h === ch && dpr === cdpr) return;
-        cw = w; ch = h; cdpr = dpr;
-        wakeCanvas.width = Math.round(w * dpr);
-        wakeCanvas.height = Math.round(h * dpr);
-        // Sized in px, not 100%: a fixed box at 100% stops short of a
-        // scrollbar, and the drawing would land a few px left of the plane.
-        wakeCanvas.style.width = w + 'px';
-        wakeCanvas.style.height = h + 'px';
-      }
-      window.addEventListener('resize', fitWake, { passive: true });
-
-      // Divergence-free flow: the curl of a scalar field of two travelling
-      // sine sheets, ~45px and ~13px across. Curl, so the drift swirls and
-      // shears instead of piling parcels up; the exact partials keep it so.
-      const cf = new Float32Array(2);
-      function curl(x, y, t) {
-        const ax = x * 0.023 + t * 0.9, ay = y * 0.027 - t * 0.7;
-        const bx = x * 0.083 - t * 1.6, by = y * 0.079 + t * 1.3;
-        // phi = sin(ax)cos(ay) + 0.6 sin(bx)cos(by);  v = (dphi/dy, -dphi/dx)
-        cf[0] = -0.027 * Math.sin(ax) * Math.sin(ay) - 0.6 * 0.079 * Math.sin(bx) * Math.sin(by);
-        cf[1] = -(0.023 * Math.cos(ax) * Math.cos(ay) + 0.6 * 0.083 * Math.cos(bx) * Math.cos(by));
-        return cf;
-      }
-
-      function spawn(x, y, dirX, dirY, side, speed, kind) {
-        if (alive >= N) return;
-        const i = alive++;
-        const fine = kind === 0;
-        const perpX = -dirY, perpY = dirX;
-        // Born tight on the path: the core is where the disturbance is
-        // freshest and most defined.
-        const off = side * (0.3 + Math.random() * (fine ? 1.2 : 2.6));
-        W.x[i] = x + perpX * off;
-        W.y[i] = y + perpY * off;
-        // Entrained a little along the travel, pushed off to the side.
-        const ent = speed * (fine ? 0.07 : 0.11);
-        // Some parcels barely leave the line, some are flung well off it:
-        // that spread is the width and density variation.
-        const push = (fine ? 2 : 4) + Math.random() * Math.random() * (fine ? 22 : 28);
-        W.vx[i] = dirX * ent + perpX * side * push;
-        W.vy[i] = dirY * ent + perpY * side * push;
-        W.age[i] = 0;
-        W.life[i] = fine ? 0.22 + Math.random() * 0.14 : 0.4 + Math.random() * 0.22;
-        // Big and faint, laid closer than their own radius: the ribbon is the
-        // sum of many overlaps, not a row of dots. Turbulence then pulls the
-        // overlaps apart, and that is where it thins and breaks.
-        W.r0[i] = fine ? 1.8 + Math.random() * 1.2 : 4.5 + Math.random() * 3;
-        W.peak[i] = fine ? 0.3 + Math.random() * 0.18 : 0.05 + Math.random() * 0.04;
-        // Faster passes disturb the air harder: more turbulence per parcel.
-        W.turb[i] = (fine ? 0.55 : 1) * (0.7 + Math.min(1, speed / 700) * 0.9);
-        W.kind[i] = kind;
-      }
-
-      let emitX = mouseX, emitY = mouseY, lastStepAt = 0, evx = 0, evy = 0;
-      let fineDebt = 0, coarseDebt = 0, side = 1;
-      // px of travel per parcel; each gap is re-rolled so the parcels never
-      // fall into a beaded, evenly spaced row.
-      let fineGap = 2.4, coarseGap = 6;
-
-      function stepWake(now) {
-        if (!wctx) return false;
-        const dtMs = lastStepAt ? Math.min(50, now - lastStepAt) : 16;
-        lastStepAt = now;
-        const dt = dtMs / 1000;
-        const t = now / 1000;
-
-        // The laying point, with inertia.
-        const k = 1 - Math.exp(-dtMs / 65);
-        const px = emitX, py = emitY;
-        emitX += (mouseX - emitX) * k;
-        emitY += (mouseY - emitY) * k;
-        const mx = emitX - px, my = emitY - py;
-        const dist = Math.hypot(mx, my);
-        // Smoothed velocity of the laying point, px/s.
-        evx += ((mx / dt) - evx) * 0.35;
-        evy += ((my / dt) - evy) * 0.35;
-        const speed = Math.hypot(evx, evy);
-
-        if (dist > 0.4) {
-          const dirX = mx / dist, dirY = my / dist;
-          // How much air this stretch disturbs wanders slowly, so the wake
-          // has denser and thinner passages rather than one even ribbon.
-          const dens = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 7.1) * Math.sin(t * 3.3 + 1.7));
-          // Parcels along the segment just travelled, spaced by distance;
-          // the fractional remainder carries over so slow motion still lays
-          // an even, sparse wake instead of none.
-          fineDebt += dist; coarseDebt += dist;
-          let n = 0;
-          while (fineDebt >= fineGap && n++ < 24) {
-            fineDebt -= fineGap;
-            fineGap = 1.6 + Math.random() * 1.8;
-            const u = 1 - fineDebt / dist;
-            if (Math.random() < dens) spawn(px + mx * u, py + my * u, dirX, dirY, side, speed, 0);
-            side = -side;
-          }
-          n = 0;
-          while (coarseDebt >= coarseGap && n++ < 8) {
-            coarseDebt -= coarseGap;
-            coarseGap = 4 + Math.random() * 4;
-            const u = 1 - coarseDebt / dist;
-            if (Math.random() < dens) spawn(px + mx * u, py + my * u, dirX, dirY, Math.random() < 0.5 ? 1 : -1, speed, 1);
-          }
-        } else if (dist <= 0.4) {
-          fineDebt = coarseDebt = 0;
-        }
-
-        fitWake();
-        const dpr = cdpr;
-        wctx.setTransform(1, 0, 0, 1, 0, 0);
-        wctx.clearRect(0, 0, wakeCanvas.width, wakeCanvas.height);
-
-        const dampFine = Math.exp(-dt / 0.16), dampCoarse = Math.exp(-dt / 0.34);
-        for (let i = 0; i < alive; i++) {
-          const age = (W.age[i] += dt);
-          if (age >= W.life[i]) {
-            // Swap the last live parcel in; the pool never compacts otherwise.
-            alive--;
-            for (const key in W) W[key][i] = W[key][alive];
-            i--;
-            continue;
-          }
-          const u = age / W.life[i];
-          const fine = W.kind[i] === 0;
-          // Its own momentum fades; the air's takes over, harder with age.
-          const f = curl(W.x[i], W.y[i], t);
-          const damp = fine ? dampFine : dampCoarse;
-          const A = (fine ? 12 : 20) * (1 + 6 * u * u) * W.turb[i] / 0.03;
-          // ... plus a little uncorrelated grain on the fine parcels.
-          const g = fine ? 90 * dt : 0;
-          W.vx[i] = W.vx[i] * damp + f[0] * A * (1 - damp) + (Math.random() - 0.5) * g;
-          W.vy[i] = W.vy[i] * damp + f[1] * A * (1 - damp) + (Math.random() - 0.5) * g;
-          W.x[i] += W.vx[i] * dt;
-          W.y[i] += W.vy[i] * dt;
-
-          // Diffusion: radius grows like sqrt(t); brightness blooms in over
-          // the first few frames, then falls away with a long soft tail.
-          const r = W.r0[i] * (1 + (fine ? 1.8 : 2.2) * Math.sqrt(u));
-          const a = W.peak[i] * Math.pow(1 - u, fine ? 2.6 : 1.4) * Math.min(1, u * 14);
-          if (a < 0.004) continue;
-          // Fresh parcels are streaked along their own motion; they round
-          // off as they slow and spread.
-          const sp = Math.hypot(W.vx[i], W.vy[i]);
-          const stretch = 1 + Math.min(1.5, sp / 160) * (1 - u) * (fine ? 1 : 0.6);
-          const cs = sp > 1e-3 ? W.vx[i] / sp : 1, sn = sp > 1e-3 ? W.vy[i] / sp : 0;
-          wctx.globalAlpha = a;
-          wctx.setTransform(cs * stretch * dpr, sn * stretch * dpr, -sn * dpr, cs * dpr, W.x[i] * dpr, W.y[i] * dpr);
-          wctx.drawImage(sprite, -r, -r, r * 2, r * 2);
-        }
-        wctx.globalAlpha = 1;
-        // Keep the loop alive while the laying point is still catching up,
-        // or anything is still dissipating.
-        return alive > 0 || Math.hypot(mouseX - emitX, mouseY - emitY) > 0.8;
-      }
+      // ---- The wake: REMOVED -------------------------------------------
+      // The plane used to lay a contrail -- 320 soft parcels on their own
+      // canvas at z-index 10998, drifting on a curl-noise field. It read as
+      // a thin bright diagonal streak left behind on the map wherever the
+      // pointer had just been, with no plane at its head once the pointer
+      // moved on or left the window, and it was reported as an artifact
+      // rather than as an effect. Removed outright, with its canvas, its
+      // CSS and the clearWake/visibilitychange guards that only existed to
+      // stop its last frame freezing on screen. The plane itself, its turn
+      // and its hover rules are untouched.
 })();
   </script>
 
@@ -23969,11 +23722,43 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
        decoration, so it reads as one. */
     .lang-switch__opt { opacity: 0.82; }
 
+    /* ...which got it to 2.15:1, and AA wants 4.5:1. Re-measured on the real
+       homepage by sampling the terrain canvas under the pill, compositing it
+       over the sea gradient and then the plate:
+
+         backdrop under the pill   0.206
+         TR (active, #2f4248)      2.57:1
+         EN (inactive, 82%)        2.15:1
+         separator                 1.20:1
+
+       The plate was the problem, not the ink. rgba(15,76,92,0.06) is a DARK
+       wash, so it pulled the backdrop DOWN (0.219 -> 0.206) and made dark ink
+       harder to read, not easier. With ink at luminance 0.05 the backdrop has
+       to reach 0.35 for 4.5:1, so the only move that works without touching
+       the ink is a lighter plate. This is the paper the cards already use, so
+       it is an existing palette value, and the pill keeps its geometry: it
+       simply becomes a paper chip the way an atlas legend is. Ink, font, size
+       and letter-spacing are untouched.
+
+       Scoped to the map views, like its sibling rules above: the tour page is
+       already paper, where the original faint wash reads perfectly well and a
+       cream chip on cream would not. */
+    body.view-home:not(.view-tour) .lang-switch {
+      background: rgba(247, 241, 228, 0.82);
+      border-color: rgba(15, 76, 92, 0.22);
+    }
+    body.view-home:not(.view-tour) .lang-switch:hover {
+      background: rgba(252, 248, 240, 0.92);
+      border-color: rgba(15, 76, 92, 0.34);
+    }
+    /* The slash was the faintest thing in the control at 1.20:1. Same ink as
+       the options, just lighter, so it separates without competing. */
+    body.view-home:not(.view-tour) .lang-switch__sep { color: #2f4248; opacity: 0.45; }
+
     /* #modalImage ships with no src until the day modal fills it, and a
        src-less <img> still lays out and paints the broken-image glyph.
        Hidden until it actually has one. */
     #modalImage:not([src]) { display: none; }
-    .lang-switch__sep { opacity: 0.6; }
 
     /* The header sits ON the map at the world view, with no bar behind it.
        I tried this twice the wrong way: first a pale halo (useless), then
@@ -24044,22 +23829,6 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       z-index: 11005; max-width: min(32rem, 70vw);
       pointer-events: none;           /* never steals a click from the map */
     }
-    /* A scrim, not a panel. The headline sits over a map that carries its own
-       city names, and two sets of type in one place is the overlap this round
-       is about -- Cartagena was landing on the same line as the eyebrow. This
-       is a soft fall-off anchored to the lower-left corner, so the map still
-       reads through it and nothing gets a visible edge or a box. It ends well
-       inside the column, which is why it is drawn from the corner rather than
-       sized to the text. */
-    body.at-world .hero-intro::before {
-      content: "";
-      position: fixed; inset: auto auto 0 0;
-      width: min(780px, 62vw); height: min(640px, 78vh);
-      z-index: -1; pointer-events: none;
-      background: radial-gradient(118% 100% at 0% 100%,
-        rgba(10, 8, 5, 0.72) 0%, rgba(10, 8, 5, 0.52) 34%,
-        rgba(10, 8, 5, 0.22) 62%, rgba(10, 8, 5, 0) 84%);
-    }
     /* Only on the opening frame. Once the camera has left for a country or
        the contact leg, the map is no longer something to explain. */
     /* The entrance animates POSITION ONLY, never opacity. An animation that
@@ -24086,19 +23855,36 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     /* One shadow per line, not three. The map behind the type is already
        darkened by the vignette; stacking a halo on top of a drop shadow on
        top of a glow was what made this column read as muddy. */
+    /* CONTRAST, MEASURED AGAINST THE MAP THAT IS ACTUALLY BEHIND EACH LINE.
+       Sampled the terrain canvas under each box, composited it over the sea
+       gradient and took the luminance range, because this column crosses
+       open ocean AND bright land and only the worst case matters:
+
+         eyebrow  2.70:1   10px at weight 400 -- the thinnest thing here
+         title    1.52:1   where the headline crosses a pale sea
+         lede     3.34:1   uniformly under the AA floor of 4.5:1
+
+       The fix is weight and a TIGHT second shadow, not bigger type and not a
+       heavier scrim. A wide soft shadow alone (what these had) spreads its
+       energy too far to separate a letter edge from a bright backdrop; a 2-3px
+       halo does, and costs nothing visually because it stays inside the
+       letterform's own shoulder. Sizes, faces, colours and the palette are
+       untouched -- this is legibility, not a type change. */
     .hero-intro__eyebrow {
       margin: 0 0 0.85rem; font-size: 0.64rem; letter-spacing: 0.26em; text-transform: uppercase;
-      color: #e8d9bd; text-shadow: 0 1px 3px rgba(14, 11, 7, 0.85);
+      color: #f0e4cc; font-weight: 600;
+      text-shadow: 0 0 2px rgba(14, 11, 7, 0.9), 0 1px 3px rgba(14, 11, 7, 0.85);
     }
     .hero-intro__title {
       margin: 0; font-family: "Libre Baskerville", Georgia, serif; font-weight: 400;
       font-size: clamp(1.7rem, 3.3vw, 2.85rem); line-height: 1.16; color: #fdf6e6;
       max-width: 15ch;
-      text-shadow: 0 2px 10px rgba(14, 11, 7, 0.92);
+      text-shadow: 0 0 3px rgba(14, 11, 7, 0.78), 0 2px 10px rgba(14, 11, 7, 0.92);
     }
     .hero-intro__lede {
-      margin: 1.05rem 0 0; font-size: 0.95rem; line-height: 1.6; color: #e9dcc5; max-width: 34ch;
-      text-shadow: 0 1px 4px rgba(14, 11, 7, 0.9);
+      margin: 1.05rem 0 0; font-size: 0.95rem; line-height: 1.6; color: #f2e7d2; max-width: 34ch;
+      font-weight: 500;
+      text-shadow: 0 0 2px rgba(14, 11, 7, 0.85), 0 1px 4px rgba(14, 11, 7, 0.9);
     }
     /* The one obvious next action on the page, so it is a filled button, not
        an outline over a photograph. */
@@ -24177,88 +23963,6 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     .bcard[disabled] .bcard__go { color: #6f675a; }
     body.browse-open { overflow: hidden; }
   
-    /* ==================================================================
-       THE SURPRISE SECTIONS
-       Everything here lives past #cam-end: an ordinary scrolling page over
-       a parked map. Opaque paper on purpose -- the contrast between the
-       vintage map above and a clean column below is the design.
-       ================================================================== */
-    /* Above the film stack (10987-10999). The CRT belongs to the MAP -- that
-       contrast between a rich vintage atlas and a clean contemporary column
-       is the whole design. Left at z-index 9 the vignette and grain painted
-       over these sections and greyed them, the same way they were washing
-       out the package card. */
-    .sp { position: relative; z-index: 11010; }
-    .sp-wrap { width: 100%; max-width: 1180px; margin-inline: auto; padding-inline: clamp(20px, 5vw, 72px); }
-    .sp-wrap--centre { text-align: center; }
-    .sp section, .sp > section { position: relative; }
-    .sp > section { padding-block: clamp(64px, 11vh, 132px); }
-    .sp-eyebrow { margin: 0 0 1rem; font-size: 0.68rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--terracotta-ink, #a8452a); }
-    .sp-eyebrow--light { color: #d99b74; }
-    .sp-h2 { margin: 0; font-family: "Libre Baskerville", Georgia, serif; font-weight: 400; line-height: 1.12;
-      font-size: clamp(1.6rem, 3.4vw, 2.7rem); color: #1a2f33; max-width: 20ch; }
-    .sp-h2--light { color: #fdf6e6; }
-    .sp-lede { margin: 1.1rem 0 0; font-size: 1rem; color: #44575b; max-width: 46ch; }
-    .sp-lede--light { color: rgba(253, 246, 230, 0.82); }
-    .sp-sub { margin: 0 0 0.9rem; font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase; color: #55686c; }
-    .sp-fine { margin: 1rem 0 0; font-size: 0.82rem; color: #55686c; }
-
-    /* --- how it works --- */
-    .sp-how { background: #faf4e9; border-top: 1px solid rgba(23, 20, 15, 0.14); }
-    .sp-steps { list-style: none; margin: clamp(30px, 5vw, 56px) 0 0; padding: 0; display: grid; gap: clamp(22px, 3vw, 46px); }
-    @media (min-width: 820px) { .sp-steps { grid-template-columns: repeat(3, 1fr); } }
-    .sp-step { border-top: 1px solid rgba(23, 20, 15, 0.16); padding-top: 1rem; }
-    .sp-step__n { font-family: "Libre Baskerville", Georgia, serif; font-size: 0.86rem; color: var(--terracotta-ink, #a8452a); letter-spacing: 0.1em; }
-    .sp-step__t { margin: 0.6rem 0 0.5rem; font-family: "Libre Baskerville", Georgia, serif; font-weight: 400; font-size: clamp(1.1rem, 1.7vw, 1.35rem); color: #1a2f33; }
-    .sp-step__p { margin: 0; font-size: 0.95rem; line-height: 1.62; color: #44575b; }
-
-    /* --- the surprise --- */
-    .sp-reveal { background: #16262c; }
-    .sp-days { display: grid; gap: clamp(10px, 1.4vw, 16px); margin-top: clamp(26px, 4vw, 44px);
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
-    .sp-day {
-      position: relative; text-align: left; cursor: pointer; font-family: inherit;
-      background: rgba(253, 246, 230, 0.045); border: 1px solid rgba(253, 246, 230, 0.2);
-      color: #fdf6e6; padding: clamp(16px, 2vw, 22px); min-height: 150px;
-      display: flex; flex-direction: column; gap: 0.5rem;
-      transition: background 0.3s ease, border-color 0.3s ease, transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
-    }
-    .sp-day:hover { background: rgba(253, 246, 230, 0.09); border-color: rgba(253, 246, 230, 0.4); transform: translateY(-2px); }
-    .sp-day__n { font-size: 0.64rem; letter-spacing: 0.2em; text-transform: uppercase; color: #d99b74; }
-    .sp-day__seal { font-family: "Libre Baskerville", Georgia, serif; font-size: clamp(1rem, 1.5vw, 1.18rem); line-height: 1.2; }
-    .sp-day__hint { margin: 0; font-size: 0.88rem; line-height: 1.55; color: rgba(253, 246, 230, 0.8); }
-    .sp-day__cue { margin-top: auto; font-size: 0.6rem; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(253, 246, 230, 0.45); }
-    .sp-day.is-open { background: rgba(217, 155, 116, 0.12); border-color: rgba(217, 155, 116, 0.5); }
-    .sp-day.is-open .sp-day__cue { color: rgba(217, 155, 116, 0.75); }
-    .sp-note { margin: clamp(20px, 3vw, 30px) 0 0; font-size: 0.8rem; color: rgba(253, 246, 230, 0.55); max-width: 58ch; }
-
-    /* --- what to expect --- */
-    .sp-expect { background: #f3ece0; }
-    .sp-cols { display: grid; gap: clamp(26px, 4vw, 58px); margin-top: clamp(26px, 4vw, 44px); }
-    @media (min-width: 820px) { .sp-cols { grid-template-columns: 1fr 1fr; } }
-    .sp-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-    .sp-tags li { font-size: 0.78rem; padding: 0.42rem 0.76rem; border: 1px solid rgba(23, 20, 15, 0.2); color: #33444a; }
-    .sp-known { list-style: none; margin: 0; padding: 0; }
-    .sp-known li { position: relative; padding: 0.62rem 0 0.62rem 1.3rem; border-bottom: 1px solid rgba(23, 20, 15, 0.12); font-size: 0.94rem; color: #33444a; }
-    .sp-known li::before { content: "·"; position: absolute; left: 0.35rem; color: var(--terracotta-ink, #a8452a); font-weight: 700; }
-
-    /* --- final call --- */
-    .sp-cta { background: #faf4e9; border-top: 1px solid rgba(23, 20, 15, 0.14); }
-    .sp-cta__t { margin: 0 auto; font-family: "Libre Baskerville", Georgia, serif; font-weight: 400;
-      font-size: clamp(1.5rem, 3.2vw, 2.5rem); line-height: 1.22; color: #1a2f33; max-width: 22ch; }
-    .sp-cta__t em { font-style: italic; color: var(--terracotta-ink, #a8452a); }
-    .sp-cta__row { margin-top: clamp(24px, 3.4vw, 38px); display: flex; gap: 0.9rem; justify-content: center; flex-wrap: wrap; }
-    .sp-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.92rem 1.6rem;
-      border: 1px solid #1a2f33; background: #1a2f33; color: #faf4e9; cursor: pointer; font-family: inherit;
-      font-size: 0.74rem; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none;
-      transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease; }
-    .sp-btn:hover { background: var(--terracotta-ink, #a8452a); border-color: var(--terracotta-ink, #a8452a); color: #fff; }
-    .sp-btn--ghost { background: none; color: #1a2f33; }
-    .sp-btn--ghost:hover { background: #1a2f33; border-color: #1a2f33; color: #faf4e9; }
-
-    /* The phone tier hides the cinematic entirely, but these sections are
-       ordinary page content and belong there too. */
-    html.gz-simple .sp { display: block; }
   
     /* The published day-by-day contradicts the surprise positioning, so it is
        hidden rather than removed: the timeline still renders underneath and
@@ -24478,83 +24182,6 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
   });
   // Names and copy follow the site's own switch.
   document.addEventListener("gezeceyik-lang", function () { if (!sheet.hidden) build(); });
-})();
-</script>
-<script>
-/* ====================================================================
-   The sealed days. Five cards: the first is open because arriving is
-   not a surprise, the rest hold a TEASER rather than an activity --
-   the brief is explicit that these illustrate a feeling, they do not
-   promise a specific thing on a specific day. Nothing here is read
-   from the tour data, so it can never leak a real itinerary.
-   ==================================================================== */
-(function () {
-  "use strict";
-  var host = document.getElementById("spDays");
-  if (!host) return;
-
-  var DAYS = [
-    { n: "01", seal: { tr: "Yolculuk başlıyor", en: "The journey begins" },
-               hint: { tr: "Varış, yerleşme ve ilk akşam.", en: "Arrival, settling in, the first evening." }, open: true },
-    { n: "02", hint: { tr: "Kendi başına bulamayacağın bir yer.", en: "A place you probably wouldn't find on your own." } },
-    { n: "03", hint: { tr: "Beklenmedik bir karşılaşma.", en: "An unexpected local encounter." } },
-    { n: "04", hint: { tr: "Bugün başka bir yoldan gidiyoruz.", en: "Today we take a different route." } },
-    { n: "05", hint: { tr: "Erken kalkmaya değecek bir şey.", en: "Something worth waking up early for." } }
-  ];
-  var L = function () { return document.documentElement.getAttribute("data-lang") === "en" ? "en" : "tr"; };
-  var SEALED = { tr: "Bilinmiyor", en: "Unknown" };
-  var CUE    = { tr: "Dokun", en: "Tap" };
-  var CUE_ON = { tr: "İpucu", en: "Hint" };
-  var esc = function (v) { return String(v).replace(/[&<>"]/g, function (c) {
-    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
-
-  function build() {
-    var l = L(), out = "";
-    DAYS.forEach(function (d, i) {
-      var sealTr = d.open ? d.seal.tr : SEALED.tr, sealEn = d.open ? d.seal.en : SEALED.en;
-      out +=
-        '<button type="button" class="sp-day' + (d.open ? " is-open" : "") + '" data-day="' + i + '"' +
-          ' aria-expanded="' + (d.open ? "true" : "false") + '">' +
-          '<span class="sp-day__n">' + (l === "en" ? "Day " : "Gün ") + d.n + "</span>" +
-          '<span class="sp-day__seal"><span class="i18n" data-tr="' + esc(sealTr) + '" data-en="' + esc(sealEn) + '">' +
-            esc(l === "en" ? sealEn : sealTr) + "</span></span>" +
-          '<p class="sp-day__hint"' + (d.open ? "" : ' hidden') + '><span class="i18n" data-tr="' + esc(d.hint.tr) +
-            '" data-en="' + esc(d.hint.en) + '">' + esc(l === "en" ? d.hint.en : d.hint.tr) + "</span></p>" +
-          '<span class="sp-day__cue"><span class="i18n" data-tr="' + (d.open ? CUE_ON.tr : CUE.tr) +
-            '" data-en="' + (d.open ? CUE_ON.en : CUE.en) + '">' +
-            (l === "en" ? (d.open ? CUE_ON.en : CUE.en) : (d.open ? CUE_ON.tr : CUE.tr)) + "</span></span>" +
-        "</button>";
-    });
-    host.innerHTML = out;
-  }
-
-  host.addEventListener("click", function (e) {
-    var b = e.target.closest ? e.target.closest(".sp-day") : null;
-    if (!b) return;
-    var hint = b.querySelector(".sp-day__hint");
-    var open = b.classList.toggle("is-open");
-    b.setAttribute("aria-expanded", open ? "true" : "false");
-    if (hint) hint.hidden = !open;
-    var cue = b.querySelector(".sp-day__cue .i18n");
-    if (cue) {
-      cue.setAttribute("data-tr", open ? CUE_ON.tr : CUE.tr);
-      cue.setAttribute("data-en", open ? CUE_ON.en : CUE.en);
-      cue.textContent = L() === "en" ? (open ? CUE_ON.en : CUE.en) : (open ? CUE_ON.tr : CUE.tr);
-    }
-    // The seal only ever changes on the cards that start sealed.
-    var i = +b.getAttribute("data-day");
-    if (DAYS[i] && !DAYS[i].open) {
-      var seal = b.querySelector(".sp-day__seal .i18n");
-      if (seal) {
-        var tr = open ? "Bir ipucu" : SEALED.tr, en = open ? "A hint" : SEALED.en;
-        seal.setAttribute("data-tr", tr); seal.setAttribute("data-en", en);
-        seal.textContent = L() === "en" ? en : tr;
-      }
-    }
-  });
-
-  document.addEventListener("gezeceyik-lang", build);
-  build();
 })();
 </script>
 <!-- Map engine v2, behind a flag. Inert without ?map2=1: no fetch, no module,

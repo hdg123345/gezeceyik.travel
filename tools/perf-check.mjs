@@ -81,12 +81,33 @@ try {
     if (commits.length) {
       const med = (k) => { const v = commits.map((r) => r[k] || 0).sort((a, b) => a - b); return +v[v.length >> 1].toFixed(1); };
       console.log(`     ${commits.length} commits -- countries ${med("countries")}ms median (pathGen ${med("pathGen")}ms), detail ${med("detail")}ms`);
+      console.log(`     paths drawn ${med("drawn")} median / culled ${med("culled")} median; worst commit ${Math.max(...commits.map(r=>r.countries||0)).toFixed(1)}ms at drawn ${commits.reduce((a,r)=>(r.countries||0)>(a.countries||0)?r:a).drawn}`);
     }
     await evalJS(`window.__f=[]`);
     await evalJS(`(()=>{const l=document.querySelector('.site-top__brand'); if(l) l.click();})()`);
     await sleep(6000);
     console.log(`  exit  ${key.padEnd(12)} ${fmt(await evalJS(STATS))}`);
   }
+
+  // Scrolling, which is what the cinematic camera is actually driven by and
+  // the thing users report as sluggish. Real wheel events, not scrollTo: the
+  // page takes `wheel` non-passively and runs the camera off it.
+  const wheel = async (n, dy) => {
+    for (let i = 0; i < n; i++) {
+      await send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 720, y: 450, deltaX: 0, deltaY: dy, pointerType: "mouse" });
+      await sleep(16);
+    }
+  };
+  await evalJS(`(()=>{const l=document.querySelector('.site-top__brand'); if(l) l.click();})()`);
+  await sleep(2500);
+  for (const [label, n, dy] of [["scroll down", 90, 120], ["scroll up", 90, -120]]) {
+    await evalJS(`window.__f=[]`);
+    await wheel(n, dy);
+    await sleep(900);
+    console.log(`  ${label.padEnd(18)} ${fmt(await evalJS(STATS))}`);
+  }
+  await evalJS(`(()=>{const l=document.querySelector('.site-top__brand'); if(l) l.click();})()`);
+  await sleep(2500);
 
   const dests = ["thailand", "india", "netherlands"];
   for (let i = 1; i <= CYCLES; i++) {
