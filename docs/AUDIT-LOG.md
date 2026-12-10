@@ -275,3 +275,45 @@ concrete mechanism for "remnants of the old versions sometimes reappear".
 
 Committing is the only thing that makes the removal durable, and I do not
 commit without being asked.
+
+## Follow-up, 2026-12-10: the stale frame on returning to a tab
+
+Prompted by a screenshot of the running site at `localhost:3010`: Thailand's
+place labels drawn (CHIANG MAI, KRABI, HAT YAI) over a camera far wider than
+Thailand's landing zoom of 8, everything blurred by `applyTravelBlur()`, no
+cards and no hero text. A half-finished shot, frozen.
+
+**The port was a red herring.** `:3010` and `:3000` run from the same
+directory and serve byte-identical HTML (same SHA-256 as the file on disk,
+0 `map2`, 0 `?map=satellite`). An earlier note of mine calling `:3010` a
+stale orphan is wrong and has been corrected.
+
+**The real gap.** `park()`/`wake()` on `visibilitychange` only ever governed
+CSS animations. The map is a canvas, and a canvas keeps whatever it last
+painted. At rest nothing schedules another commit -- the map redraws on
+camera motion or on resize, and neither happens when you merely come back to
+a tab. So a tab backgrounded mid-flight comes back showing the frame it
+froze on, and nothing replaces it.
+
+Measured, with a real tab switch (open another target, wait, close it):
+
+| build | visibilitychange | map commits on return |
+|---|---|---|
+| before | `["hidden","visible"]` | **0** |
+| after | `["hidden","visible"]` | **1** |
+
+The fix is one commit, only on the way back to a visible tab: `setView` with
+the view the map already has re-runs `applyView` and repaints.
+
+**A correction to my own earlier testing.** Several freeze/resume runs used
+`Page.setWebLifecycleState`. That fires `hidden` on freeze but does **not**
+fire `visible` on resume -- the page stays `hidden`. Results from those runs
+(a 1.8 s `z` lag, cards never appearing) were measuring a page that still
+believed it was hidden, and should not be read as site behaviour. A genuine
+tab switch is the only reliable way to exercise this path.
+
+**Still not reproduced:** the exact screenshot, on demand. The repaint gap is
+real and now closed, but I could not make a flight strand itself mid-shot in
+a visible tab. If it recurs, the useful detail is whether the tab had been in
+the background, and whether the map corrects itself within a second or stays
+wrong until you interact with it.

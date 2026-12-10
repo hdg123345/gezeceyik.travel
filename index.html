@@ -24536,7 +24536,26 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       document.addEventListener("visibilitychange", function () {
         // A hidden document should never be paying for decoration at all.
         if (document.hidden) { if (timer) { clearTimeout(timer); timer = 0; } park(); }
-        else wake();
+        else {
+          wake();
+          // ...and put a FRESH frame on the canvas, not the one the tab was
+          // backgrounded with. park()/wake() only ever governed CSS
+          // animations; the map is a canvas, and a canvas keeps whatever it
+          // last painted. Coming back to a tab that was hidden mid-flight,
+          // the picture on screen is the half-finished shot it froze on --
+          // a country's labels over a camera that never arrived -- and at
+          // rest nothing schedules another commit, because the map only
+          // redraws on camera motion or resize. So it can sit there.
+          // setView with the view it already has re-runs applyView and
+          // repaints: one commit, only on the way back to a visible tab.
+          try {
+            var m = window.__gezMap;
+            if (m && m.getView && m.setView) {
+              var v = m.getView();
+              if (v && isFinite(v.z)) m.setView(v.z, v.tx, v.ty);
+            }
+          } catch (e) {}
+        }
       });
 
       window.__gezIdle = { park: park, wake: wake, state: function () { return parked ? "still" : "awake"; } };
