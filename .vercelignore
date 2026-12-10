@@ -1,6 +1,6 @@
 # Not part of the deployed site: local tooling and docs.
 server.js
-EMAIL_SETUP.md
+docs
 README.md
 .env.example
 .claude

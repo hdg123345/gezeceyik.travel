@@ -1,3 +1,9 @@
+> **REMOVED 2026-12-04.** The v2 engine (`map2/`, `map2.html`,
+> `illustrated-world.png`, `tools/make-illustrated-world.mjs`) was deleted in the
+> simplification pass, so the project has exactly one map implementation. This
+> document is kept as the record of the measurements and the decision behind it.
+> To recover the engine: `git checkout checkpoint-before-simplification -- map2 map2.html illustrated-world.png tools/make-illustrated-world.mjs`
+
 # Map engine v2 — architecture
 
 Built from zero in `map2/`, isolated from the site. The old engine is untouched

@@ -21,7 +21,7 @@ There is no build. What is in the repo is what gets deployed.
 ## Environment variables
 
 All optional locally; on Vercel set them under Settings → Environment
-Variables (see `EMAIL_SETUP.md` for the step-by-step, in Turkish).
+Variables (see `docs/EMAIL_SETUP.md` for the step-by-step, in Turkish).
 
 | Variable | Purpose |
 |---|---|

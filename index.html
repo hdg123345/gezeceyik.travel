@@ -88,6 +88,13 @@
          planner's small type is in it -- the kicker, the active step, every
          day number. Same hue, same family, enough ink to read. */
       --terracotta-ink: #a8452a;
+      /* The same ink, named for the job it does: any accent-coloured TEXT or
+         icon. --accent (#d96a4e) is 2.97:1 on cream and 3.13:1 on white, so as
+         a foreground it fails WCAG AA at every size -- it is a fill colour that
+         had been pressed into service as a text colour. This is the darkest
+         member of the same hue family the palette already carried, so nothing
+         new enters the site. --accent keeps every decorative use. */
+      --accent-ink: var(--terracotta-ink);
       --text-soft: #4a5c60;      /* secondary: labels, captions */
       --text-help: #55686c;      /* helper: hints, units, placeholders */
       --rule: rgba(26, 47, 51, 0.18);   /* visible divider */
@@ -143,6 +150,59 @@
       font-family: var(--font-display);
       letter-spacing: -0.02em;
       line-height: 1.15;
+    }
+    /* THE BROWSER'S OWN MARGINS, INSIDE CARDS.
+       This file has no reset for <p> or the headings, so every one of them
+       arrives carrying the UA's `margin: 1em 0`. A card rule that states only
+       margin-bottom keeps the other side, and margins do not collapse inside
+       a flex or grid container -- so the gap above that line is the value
+       somebody wrote PLUS a whole em nobody did.
+       Measured on the tour card: .landing-preview__tier sets margin-bottom
+       and inherited a 10.9px top margin, which put 18.9px between the two
+       overlines and 3.2px between the overline and the title -- the hierarchy
+       backwards, and a third of the overflow that was slicing the bottom line
+       off every card in the Thailand panel.
+       `:where()` is specificity 0, so every existing rule still outranks it
+       and nothing that already states its own spacing moves. Scoped to the
+       card and panel components deliberately: prose (.prose, the tab panels,
+       the day modal's body) uses the UA rhythm on purpose. */
+    :where(.bcard, .landing-preview, .landing-preview__body, .pkg-card,
+           .tz-card, .timeline__card, .howto-step, .dest-item, .dest-panel,
+           .price-card, .browse__sheet, .planner__sheet, .hero-intro)
+    :where(p, h1, h2, h3, h4, h5, h6, ul, ol, dl, figure, blockquote) {
+      margin-block: 0;
+    }
+    /* HOW A NAME BREAKS.
+       Card titles are short headings in narrow boxes, which is exactly where
+       the browser's greedy line breaker looks worst: "Phuket, Bangkok &" on
+       one line and "Tomorrowland" alone on the next, with the ampersand left
+       dangling. `balance` evens the lines without adding one, so a long
+       destination reads as a title instead of as a sentence that ran out of
+       room. `pretty` does the same job for the supporting line, where the
+       defect is a one-word last line.
+       `break-word` is the floor, not the plan: it only ever engages for a
+       single word that cannot fit its box at all -- a place name wider than
+       the 208px map card -- and leaves every normal break alone. Browsers
+       without text-wrap ignore these and lose nothing. */
+    .landing-preview__title,
+    .bcard__name,
+    .tz-card__name,
+    .pkg-card__title,
+    .howto-step__t,
+    .timeline__route,
+    .day-modal__title,
+    .tour-hero__title,
+    .dest-item__name {
+      text-wrap: balance;
+      overflow-wrap: break-word;
+    }
+    .landing-preview__meta,
+    .bcard__note,
+    .tz-card__region,
+    .pkg-card__desc,
+    .howto-step__p,
+    .hero-intro__lede {
+      text-wrap: pretty;
     }
     body.view-home {
       background: #e8f0f2;
@@ -447,7 +507,6 @@
        Nothing here is drawn at the world view. The same muted palette: ink
        province lines, a dusty blue for water, the existing label type. */
     .geo-detail { pointer-events: none; }
-    html:not(.map-illustrated) .geo-detail { display: none; }
     /* Filled, not outlined, in the destination country's own tint: the
        seams between the filled provinces ARE the province boundaries, and
        anything that falls outside the country is clipped away by its own
@@ -542,7 +601,6 @@
         stroke: color-mix(in srgb, #5d8595,
                 #456c7c calc(clamp(0, (var(--geo, 0) - 0.30) * 3.2, 1) * 100%));
       }
-    html:not(.map-illustrated) .geo-water { display: none; }
     .geo-water { pointer-events: none; }
     /* First-order administrative boundaries, everywhere. Natural Earth's own
        admin-1 LINES, so these cannot leave their country or alter its shape.
@@ -562,7 +620,6 @@
       stroke-width: clamp(0.35px, calc(0.35px + (var(--mag, 1) - 1) * 0.024px), 1.05px);
       opacity: clamp(0, (var(--mag, 1) - 2.5) / 4.5, 1);
     }
-    html:not(.map-illustrated) .geo-admin1 { display: none; }
     /* The world's rivers, from Natural Earth, gated by its own scalerank --
        the dataset's judgement of how important a river is, not a guess from
        how long it looks on screen. The great rivers arrive first, the lesser
@@ -578,7 +635,6 @@
       stroke-width: clamp(0.3px, calc(0.3px + (var(--mag, 1) - 1) * 0.02px), 0.9px);
       opacity: clamp(0, (var(--mag, 1) - 1.8) / 3, 0.85);
     }
-    html:not(.map-illustrated) .geo-waterways { display: none; }
     .geo-waterways path { fill: none; }
     .geo-waterways path[data-rank="4"], .geo-waterways path[data-rank="5"] { opacity: clamp(0, (var(--mag, 1) - 4) / 4, 1); }
     .geo-waterways path[data-rank="6"], .geo-waterways path[data-rank="7"] { opacity: clamp(0, (var(--mag, 1) - 9) / 6, 1); }
@@ -868,18 +924,6 @@
     stroke-width: 2;
     stroke-linejoin: round;
     opacity: var(--th-hl, 1);
-  }
-}
-
-@keyframes gentlePulse {
-  0%,
-  100% {
-    fill: rgba(255, 214, 130, 0.14);
-    filter: drop-shadow(0 0 6px rgba(242, 166, 90, 0.55));
-  }
-  50% {
-    fill: rgba(255, 224, 150, 0.26);
-    filter: drop-shadow(0 0 14px rgba(242, 166, 90, 0.85));
   }
 }
 
@@ -1516,7 +1560,7 @@ body.tour-detail-page #th-dest-layer { display: none !important; }
      index warm is what stops the card going all-teal, so this trades a little
      legibility for the one piece of brand colour on it. It is a two-character
      index that repeats what the route order already says. */
-  color: var(--accent-hover);
+  color: var(--accent-ink);
   margin: 0;
   padding-left: 0.02em;
 }
@@ -1756,8 +1800,15 @@ body:not(.th-noanim) #thailand-zoom-viewport > #landing .landing__intro .subtitl
   grid-template-columns: repeat(2, 1fr);
   /* Equal rows. They were 314 and 333 because the two cards in the lower row
      carry an extra line, which made the vertical gap look uneven even though
-     it was not. */
-  grid-auto-rows: minmax(0, 1fr);
+     it was not.
+     min-content, not 0, as the floor. `minmax(0, 1fr)` made the rows an
+     equal share of the band and nothing else -- so a card whose content did
+     not fit that share had the difference cut off by its own overflow:hidden
+     rather than taking the space. Equal is still what happens whenever the
+     band has the room (1fr wins); where it does not, the row grows by the few
+     pixels it is short and the grid spills into the panel's own 24px gutter
+     instead of slicing a line of text. */
+  grid-auto-rows: minmax(min-content, 1fr);
   gap: clamp(0.6rem, 1vw, 1rem);
   flex: 1 1 auto;
   min-height: 0;
@@ -1767,6 +1818,14 @@ body:not(.th-noanim) #thailand-zoom-viewport > #landing .landing__intro .subtitl
    photo into a thin sliver. */
 #thailand-zoom-viewport > #landing .landing-preview {
   grid-template-columns: 1fr;
+  /* The photograph's row is exactly the photograph; every spare pixel in the
+     card goes to the text row. Both rows were auto, so a card whose content
+     came up short -- the private tour, one line of metadata and no action --
+     had the slack split between them, and the half that landed in the photo's
+     row showed as 18px of empty card stock under a picture with a fixed
+     height. Measured: 29px above that card's first line against 11px on the
+     four beside it. */
+  grid-template-rows: auto minmax(0, 1fr);
   max-width: none;
   min-height: 0;
 }
@@ -1780,9 +1839,11 @@ body:not(.th-noanim) #thailand-zoom-viewport > #landing .landing__intro .subtitl
   background-position: center;
   background-size: cover;
 }
-/* Trimmed so a 2×2 of stacked cards still fits the pinned frame */
+/* Trimmed so a 2×2 of stacked cards still fits the pinned frame. Top and
+   bottom match: the extra 1.6px on the bottom was unbalanced AND part of the
+   overflow, and nothing is gained by the asymmetry. */
 #thailand-zoom-viewport > #landing .landing-preview__body {
-  padding: 0.7rem 0.8rem 0.8rem;
+  padding: 0.7rem 0.8rem;
 }
 #thailand-zoom-viewport > #landing .landing-preview__title {
   font-size: 0.95rem;
@@ -1811,6 +1872,91 @@ body:not(.th-noanim) #thailand-zoom-viewport > #landing .landing__intro .subtitl
   #thailand-zoom-viewport > #landing .landing-preview__title { font-size: 0.9rem; margin-bottom: 0.25rem; }
   #thailand-zoom-viewport > #landing .landing-preview__meta { margin-bottom: 0.3rem; }
   #thailand-zoom-viewport > #landing .landing-preview__price { padding-top: 0.35rem; }
+}
+
+/* THE BAND IS SHORTER THAN THE CARDS ON EVERY LAPTOP.
+   Measured after the card body's own waste was taken out, with the panel
+   showing five cards in a 2-column grid of three rows:
+
+     window      row height   a stacked card needs   cut from the card
+     1920x1080     277.6             280                    2px
+     1440x900      221               275                   50px
+     1366x768      179               238                   59px
+     1280x800      190               240                   50px
+
+   so only a full-height desktop ever fitted. Stacked, the one variable left
+   is the photograph, and taking it to 45px to buy the difference turns the
+   plate into a strip.
+   Below 1040px of window the card turns side-on instead: one column, five
+   rows, the photograph a tall plate on the left and the text beside it with
+   the full width of the panel to set in. That is the card's own base layout
+   -- the >=540px rule this panel overrides -- brought back where it helps.
+   Nothing is hidden and no type is traded away: the two overlines share a
+   line, the rule under the title goes, and the two metadata lines run on one
+   as "9 gece 10 gün · 4* otel", which is how the phone card already sets
+   them. Delete this block to put the 2x3 stack back. */
+/* CINEMATIC PAGE ONLY. The card-first page (html.gz-simple) puts these same
+   cards in a scrolling column, where a card can be any height it likes and
+   nothing was ever being cut -- but it keeps the #thailand-zoom-viewport >
+   #landing nesting, so these two-ID rules reached it and turned its cards
+   side-on at any window under 1040px tall. This block is about a pinned panel
+   that cannot grow; the page that scrolls is not its business. */
+@media (max-height: 1040px) {
+  html:not(.gz-simple) #thailand-zoom-viewport > #landing .tour-cards-grid {
+    grid-template-columns: 1fr;
+    gap: clamp(0.4rem, 0.9vh, 0.75rem);
+  }
+  html:not(.gz-simple) #thailand-zoom-viewport > #landing .landing-preview {
+    grid-template-columns: minmax(96px, 0.52fr) minmax(0, 1.48fr);
+    align-items: stretch;
+  }
+  /* The plate fills the row rather than being measured against the window. */
+  html:not(.gz-simple) #thailand-zoom-viewport > #landing .landing-preview__media {
+    height: auto;
+    min-height: 0;
+  }
+  /* Four rows instead of five: the status and the tier are both overlines of
+     the same weight, so they sit on one line, left and right of each other,
+     instead of spending two. The body stays a single declarative grid, so
+     nothing here depends on the order the children happen to be written in. */
+  html:not(.gz-simple) #thailand-zoom-viewport > #landing .landing-preview__body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas:
+      "badge tier"
+      "title title"
+      "meta  meta"
+      "price price";
+    align-content: start;
+    column-gap: 0.6rem;
+    padding: 0.5rem 0.75rem;
+  }
+  html:not(.gz-simple) #thailand-zoom-viewport > #landing .landing-preview__badge { grid-area: badge; margin-bottom: 0; align-self: baseline; }
+  html:not(.gz-simple) #thailand-zoom-viewport > #landing .landing-preview__tier   { grid-area: tier;  margin-bottom: 0; align-self: baseline; }
+  html:not(.gz-simple) #thailand-zoom-viewport > #landing .landing-preview__title  { grid-area: title; margin: 0.3rem 0 0.25rem; padding-bottom: 0; border-bottom: 0; }
+  html:not(.gz-simple) #thailand-zoom-viewport > #landing .landing-preview__meta   { grid-area: meta;  margin-bottom: 0.3rem; }
+  html:not(.gz-simple) #thailand-zoom-viewport > #landing .landing-preview__price  { grid-area: price; align-self: end; margin-top: 0; padding-top: 0.35rem; }
+  /* One caption, not two lines. The separator is the same middot the phone
+     card uses, and it only ever appears between two lines that are both
+     there. */
+  html:not(.gz-simple) #thailand-zoom-viewport > #landing .landing-preview__meta {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: 0;
+    row-gap: 0.1rem;
+  }
+  html:not(.gz-simple) #thailand-zoom-viewport > #landing .landing-preview__meta-line { width: auto; }
+  /* ::after on the line BEFORE, not ::before on the line after: as a
+     ::before it is the first thing in the second flex item, so when that
+     item wraps the middot wraps with it and the new line opens with a
+     dangling separator. Carried by the first item it stays at the end of the
+     line it belongs to. */
+  html:not(.gz-simple) #thailand-zoom-viewport > #landing .landing-preview__meta-line:not(:last-child)::after {
+    content: "\00b7";
+    margin: 0 0.45rem;
+    opacity: 0.55;
+  }
 }
 /* Narrow panels and short windows: one column is too tight for the subtitle
    (three lines at 1024 wide, two at 1280x720), and every line it wraps to is
@@ -2566,8 +2712,13 @@ body.th-noanim #thailand-route-svg { display: none; }
       letter-spacing: 0.22em;
       text-indent: 0.22em;
       text-transform: uppercase;
-      color: var(--accent);
-      margin-bottom: 0.5rem;
+      color: var(--accent-ink);
+      /* The status and the tier are a pair of overlines, so the gap INSIDE
+         the pair has to be smaller than the gap from the pair to the title.
+         It was the other way round -- 8px between the two labels and 3.2px
+         before the title -- which is what made the tier read as part of the
+         heading and the status as something loose above it. */
+      margin-bottom: 0.26rem;
     }
     /* The destination is the card. Display face, a size up, with a hairline
        under it -- the rule a travel magazine puts beneath a place name. */
@@ -2600,11 +2751,22 @@ body.th-noanim #thailand-route-svg { display: none; }
       color: var(--text);
       font-weight: 600;
     }
+    /* The card's footer: status on the left, the action on the right -- the
+       way the phone layout below has always set it, now the one layout for
+       all of them. Stacked, these two one-line labels cost 48px of a 172px
+       body, which is most of what was being cut off the bottom of every tour
+       card in the Thailand panel.
+       `wrap` is what makes the row safe: where the card is too narrow to
+       carry both, the action drops to its own line instead of overflowing.
+       Baseline alignment, not centre, so the two different type sizes sit on
+       one line rather than floating against each other. */
     .landing-preview__price {
       display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 0.45rem;
+      flex-flow: row wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      column-gap: 0.75rem;
+      row-gap: 0.35rem;
       padding-top: 0.65rem;
       border-top: 1px solid var(--border);
     }
@@ -2633,11 +2795,13 @@ body.th-noanim #thailand-route-svg { display: none; }
       /* The site's own orange (--accent), shared with the booking CTA and the
          world-map instruction so the three read as one voice. Type, size,
          spacing, underline and hover are untouched. */
-      color: var(--accent);
+      color: var(--accent-ink);
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      align-self: flex-end;
+      /* Was flex-end, which pinned it to the bottom of the old column. The
+         footer is a row now and justify-content places it. */
+      align-self: auto;
       white-space: nowrap;
       transition: color 0.3s ease, gap 0.35s cubic-bezier(0.4, 0, 0.2, 1);
     }
@@ -2738,8 +2902,8 @@ body.th-noanim #thailand-route-svg { display: none; }
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      color: var(--accent);
-      margin-bottom: 0.2rem;
+      color: var(--accent-ink);
+      margin-bottom: 0.45rem;
     }
 
     /* Festival / luxury variant card */
@@ -2788,6 +2952,18 @@ body.th-noanim #thailand-route-svg { display: none; }
     }
     .tour-card--sold-out .landing-preview__hint.tour-link {
       color: var(--text-muted);
+    }
+    /* THE FOOTER OF A CARD THAT CANNOT BE OPENED.
+       Both sold-out cards carry a button with disabled="true", and both were
+       still showing an action beside the status: Tomorrowland's hint says
+       "Tükendi" next to an availability that already says "Tükendi", and the
+       private tour's says "Tur sayfasını aç →" on a card that does not open.
+       Neither was visible before -- the card's overflow was cutting the whole
+       footer off -- so fixing the fit is what put them on screen. The status
+       is the honest half of that pair and it stays; the dead action goes.
+       Delete this rule to show the hint on sold-out cards again. */
+    .tour-card--sold-out .landing-preview__price .landing-preview__hint.tour-link {
+      display: none;
     }
     .tour-card--sold-out .landing-preview__hint.tour-link::after {
       display: none;
@@ -2972,7 +3148,7 @@ body.th-noanim #thailand-route-svg { display: none; }
       padding: 16px 0 8px;
     }
     .breadcrumb a {
-      color: var(--accent);
+      color: var(--accent-ink);
       text-decoration: none;
       font-weight: 500;
     }
@@ -3007,7 +3183,7 @@ body.th-noanim #thailand-route-svg { display: none; }
       transition: color 0.2s, background 0.2s;
     }
     .tour-tabs button:hover {
-      color: var(--accent);
+      color: var(--accent-ink);
       background: var(--accent-soft);
     }
     .tour-tabs button[aria-selected="true"] {
@@ -3112,7 +3288,7 @@ body.th-noanim #thailand-route-svg { display: none; }
       padding: 0.18rem 0.5rem;
       border-radius: 999px;
       background: rgba(231, 111, 81, 0.14);
-      color: var(--accent);
+      color: var(--accent-ink);
       vertical-align: middle;
       white-space: nowrap;
     }
@@ -3129,14 +3305,14 @@ body.th-noanim #thailand-route-svg { display: none; }
     }
     .day-modal__optional-notice svg {
       flex-shrink: 0;
-      color: var(--accent);
+      color: var(--accent-ink);
     }
     .day-modal__optional-notice strong {
       font-size: 0.8rem;
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: var(--accent);
+      color: var(--accent-ink);
     }
     .timeline__text {
       margin: 0;
@@ -3697,7 +3873,7 @@ body.th-noanim #thailand-route-svg { display: none; }
     .price-card__eur {
       font-size: 1.5rem;
       font-weight: 700;
-      color: var(--accent);
+      color: var(--accent-ink);
       letter-spacing: -0.02em;
       transition: opacity 0.28s ease, transform 0.28s ease;
     }
@@ -3729,12 +3905,18 @@ body.th-noanim #thailand-route-svg { display: none; }
       font-weight: 600;
       letter-spacing: 0.02em;
       /* THE action on the page, so it carries the brand orange rather than
-         sitting in the same teal as every secondary surface. Both stops are
-         the oranges the palette already has -- --accent and --accent-hover,
-         the hover state's own colour -- so no new hue enters the site. The
-         text is the paper cream the rest of the page is printed on. */
+         sitting in the same teal as every secondary surface.
+         The stops used to be --accent (#d96a4e) and --accent-hover (#c05b42).
+         Against this cream text those measure 3.13:1 and 3.98:1 -- both under
+         the 4.5:1 that WCAG AA requires at 15px/600, so the most important
+         control on the site was also its least legible text. The fix keeps the
+         hue and darkens it rather than recolouring the button: --accent-ink is
+         the palette's own --terracotta-ink, and the far stop is that same ink
+         mixed toward black, so the gradient can only get darker across its
+         length and no point on it can fall below the near stop's ratio.
+         --accent itself is untouched wherever it is a decorative fill. */
       color: var(--bg-white);
-      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+      background: linear-gradient(135deg, var(--accent-ink) 0%, color-mix(in srgb, var(--accent-ink) 86%, #000) 100%);
       border: none;
       border-radius: 12px;
       box-shadow: 0 4px 16px rgba(192, 91, 66, 0.28);
@@ -3752,7 +3934,12 @@ body.th-noanim #thailand-route-svg { display: none; }
       width: 0;
       height: 0;
       border-radius: 50%;
-      background: rgba(255, 255, 255, 0.22);
+      /* The hover sweep was 0.22 white, which lifted the button under the
+         label to 3.50:1 -- the gradient passes AA at rest and then failed it
+         the moment the pointer arrived. 0.09 is the most white this ink takes
+         before the label drops under 4.5:1 (0.10 measures 4.42:1). Same
+         sweep, same direction, just inside the budget. */
+      background: rgba(255, 255, 255, 0.09);
       transform: translate(-50%, -50%);
       transition: width 0.55s ease, height 0.55s ease;
       pointer-events: none;
@@ -3822,7 +4009,7 @@ body.th-noanim #thailand-route-svg { display: none; }
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: var(--accent);
+      color: var(--accent-ink);
     }
     .flight-group__icon { display: inline-flex; flex-shrink: 0; }
     .flight-group__summary {
@@ -3871,7 +4058,7 @@ body.th-noanim #thailand-route-svg { display: none; }
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      color: var(--accent);
+      color: var(--accent-ink);
       margin-bottom: 0.2rem;
     }
     .flight-leg__route {
@@ -5238,9 +5425,31 @@ body.th-noanim #thailand-route-svg { display: none; }
       will-change: transform;
     }
 
-    /* Cursor = plane (native cursor hidden) */
-    body.cursor-plane-active,
-    body.cursor-plane-active * { cursor: none !important; }
+    /* Cursor = plane, OVER THE MAP ONLY.
+       This used to hide the native cursor on `body *` -- every element on
+       the page -- and then hand it back through a list of exceptions for
+       controls, cards and modals. Two things were wrong with that. The
+       plane showed over anything nobody had thought to list: the header
+       band, the tagline, the language control, the hero column, the space
+       around a sheet. And every new panel had to be added to the list or it
+       inherited `cursor: none`; the "Nasil calisir?" sheet was missing from
+       it the day it was built.
+       Inverted: the native cursor is the default everywhere, and `plane-on`
+       -- set by the pointer handler only while the thing under the pointer
+       IS the map surface -- hides it just there. The map's whole stack is
+       pointer-events:none, so over open ocean, over a country and over a
+       label the element under the pointer is always .page-layer; anything
+       else is chrome. A positive test, so nothing has to be enumerated. */
+    body.cursor-plane-active.plane-on,
+    body.cursor-plane-active.plane-on .page-layer,
+    body.cursor-plane-active.plane-on #world-map-bg,
+    body.cursor-plane-active.plane-on #world-map-bg * { cursor: none !important; }
+    /* An open sheet owns the pointer outright. The sheets use [hidden]
+       rather than a body class, so :has() is what sees them -- and this is
+       why no future panel needs adding anywhere. */
+    body:has(.browse:not([hidden])) .cursor-plane { opacity: 0 !important; }
+    body:has(.browse:not([hidden])).plane-on,
+    body:has(.browse:not([hidden])).plane-on * { cursor: auto !important; }
     body.cursor-plane-active input,
     body.cursor-plane-active textarea,
     body.cursor-plane-active [contenteditable="true"] { cursor: text !important; }
@@ -5307,7 +5516,9 @@ body.th-noanim #thailand-route-svg { display: none; }
       filter: drop-shadow(0 3px 6px rgba(231, 111, 81, 0.4));
       will-change: transform;
     }
-    .cursor-plane.visible { opacity: 0.95; }
+    /* `visible` means the pointer is in the window; `plane-on` means it is
+       over the map. Both are required. */
+    body.plane-on .cursor-plane.visible { opacity: 0.95; }
     .cursor-plane svg { width: 100%; height: 100%; display: block; }
 
     /* The wake: one fixed canvas under the plane, drawn by the plane's own
@@ -7437,7 +7648,9 @@ html.gz-phone .tour-cards-grid .landing-preview__meta {
   margin-bottom: 0.85rem;
 }
 html.gz-phone .tour-cards-grid .landing-preview__meta-line { display: inline; width: auto; }
-html.gz-phone .tour-cards-grid .landing-preview__meta-line + .landing-preview__meta-line::before {
+/* Same reason as the panel's: a ::before separator wraps onto the next line
+   with the item it belongs to and opens that line with a stray middot. */
+html.gz-phone .tour-cards-grid .landing-preview__meta-line:not(:last-child)::after {
   content: "\00b7";
   margin: 0 0.5rem;
   opacity: 0.6;
@@ -7626,36 +7839,25 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       var phone = simple && (Math.min(screen.width || innerWidth, screen.height || innerHeight) < 600 ||
                              (forced === "cards" && innerWidth < 600));
       if (phone) document.documentElement.classList.add("gz-phone");
-      // Map style. "illustrated" is the site's own look: flat stylized land
-      // on a painted sea, vector all the way down (see MAP STYLE in the
-      // stylesheet). "satellite" is the photographic terrain with the
-      // per-country close-up JPGs. ?map=satellite / ?map=illustrated
-      // overrides for a look, and the choice is remembered.
-      // SESSION, NOT FOREVER.
+      // Map style. The site has ONE look: "illustrated" -- flat stylized
+      // land on a painted sea, vector all the way down (see MAP STYLE in
+      // the stylesheet), with the world raster underneath it and the
+      // per-country close-up JPGs blended over it by tileBlend().
       //
-      // This used to read and write localStorage, which made a look you
-      // opened once to compare something the look you got from then on: open
-      // ?map=satellite a single time and every later visit rendered the
-      // photographic terrain instead of the site's own illustrated map, on a
-      // different code path (html.map-illustrated gates the country fills,
-      // the detail layers, the water and the close-up JPGs), with no URL
-      // parameter in sight and no UI to change it back. That is the whole of
-      // "it looks different after I come back to it days later" -- and the
-      // same trap was under ?debug=nav below.
+      // There used to be a second, photographic "satellite" style behind
+      // ?map=satellite, kept as a comparison switch. It was a whole second
+      // rendering path that could turn itself on: the choice lived in
+      // localStorage, so opening ?map=satellite once pinned every later
+      // visit to it, with no URL parameter in sight and no UI to change it
+      // back -- "the old map is back again". Moving it to sessionStorage
+      // defused the trap, but a dormant second map is still a second map,
+      // and nothing outside this block ever read the style.
       //
-      // sessionStorage keeps the convenience (the choice survives clicks and
-      // reloads in the tab you are comparing in) and loses the trap: a new
-      // visit is always the real site. Any old localStorage value is cleared
-      // on the way past, so a machine already stuck on satellite recovers
-      // without anyone having to know why.
-      try {
-        try { localStorage.removeItem("gezMapStyle"); } catch (e2) {}
-        var fromUrl = (location.search.match(/[?&]map=(illustrated|satellite)\b/) || [])[1];
-        var mapStyle = fromUrl || sessionStorage.getItem("gezMapStyle") || "illustrated";
-        if (mapStyle !== "satellite") document.documentElement.classList.add("map-illustrated");
-        if (fromUrl) sessionStorage.setItem("gezMapStyle", fromUrl);
-        window.__gezMapStyle = mapStyle;
-      } catch (e) { document.documentElement.classList.add("map-illustrated"); window.__gezMapStyle = "illustrated"; }
+      // The style is gone now, not merely defaulted off: the class is
+      // unconditional, so the html.map-illustrated rules that ARE the
+      // current design always match, and the satellite-only branches are
+      // deleted rather than left unreachable.
+      document.documentElement.classList.add("map-illustrated");
       // ?debug=geo -- development only, never remembered. Paints every
       // geometry by what the data says it is (land / water / province /
       // river / border) and drops the CRT, so a misclassified feature reads
@@ -7861,6 +8063,10 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     <div class="landing__intro upcoming-tour-title-group">
       <h2 data-tr="Yaklaşan turlar" data-en="Upcoming tours">Yaklaşan turlar</h2>
       <p class="subtitle" data-tr="Detaylar, program ve rezervasyon için karta tıklayın." data-en="Click the card for details, schedule, and booking.">Detaylar, program ve rezervasyon için karta tıklayın.</p>
+      <!-- The phone tier has no hero and no nav, so the one entry point to
+           the explanation on desktop does not exist here. Same sheet, same
+           data-open-howto hook, shown only where the card page is the page. -->
+      <button type="button" class="landing__how" data-open-howto><span class="i18n" data-tr="Nasıl çalışır?" data-en="How it works">Nasıl çalışır?</span></button>
     </div>
     <!-- TEMPORARY (2026-09-20): no dates on the cards until the tours go
          online. Each date badge reads "ÇOK YAKINDA" and keeps its real text
@@ -8050,11 +8256,12 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
          and put an <h2> ahead of the first heading in the reading order. The
          class carries every bit of the styling, so nothing moves. -->
     <p class="hero-intro__title i18n" data-tr="Nereye? Ben gezeceğim, sen geleceksin." data-en="Where to? I'm going — and you're coming.">Nereye? Ben gezeceğim, sen geleceksin.</p>
-    <p class="hero-intro__lede i18n" data-tr="Haritadan bir ülke seç. Gerisini bana bırak." data-en="Pick a country on the map. Leave the rest to me.">Haritadan bir ülke seç. Gerisini bana bırak.</p>
+    <p class="hero-intro__lede i18n" data-tr="Bir destinasyon seç. Yolculuğunun detaylarını birlikte şekillendirelim. Günlük deneyimlerin bir kısmını ise sürpriz olarak saklayalım." data-en="Choose a destination. We'll shape the details of your journey together — and keep some of the daily experiences as a surprise.">Bir destinasyon seç. Yolculuğunun detaylarını birlikte şekillendirelim. Günlük deneyimlerin bir kısmını ise sürpriz olarak saklayalım.</p>
     <button type="button" class="hero-intro__cta" data-open-browse>
       <span class="i18n" data-tr="Yolculuğunu keşfet" data-en="Discover your journey">Yolculuğunu keşfet</span>
       <span class="hero-intro__cta-arrow" aria-hidden="true">&#8594;</span>
     </button>
+    <button type="button" class="hero-intro__how" data-open-howto><span class="i18n" data-tr="Nasıl çalışır?" data-en="How it works">Nasıl çalışır?</span></button>
   </div>
 
   <!-- Destination browsing for anyone who would rather not read a map. Each
@@ -8073,6 +8280,83 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       </div>
       <div class="browse__grid" id="browseGrid"></div>
       <p class="browse__foot i18n" data-tr="Haritadan da seçebilirsin — aynı yere çıkar." data-en="You can also pick from the map — it leads to the same place.">Haritadan da seçebilirsin — aynı yere çıkar.</p>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       HOW IT WORKS — a panel, not a section.
+       The homepage's whole scroll range is ONE camera leg from the world
+       view to contact, so anything laid out inside it is dragged past with
+       no stop (which is what the surprise sections and the curated card
+       both were), and anything after the camera's finish line cannot be
+       reached at all. A sheet costs no scroll distance and cannot be
+       dragged anywhere, so the concept can be explained without touching
+       the cinematic.
+       It reuses the browse sheet's shell classes exactly -- .browse,
+       __sheet, __head, __eyebrow, __title, __close -- so it inherits that
+       component's layout, type and behaviour and adds no shell CSS.
+       The copy below is NOT new: the three steps are the brief's own, and
+       the two columns are the site's existing vetted wording, recovered
+       from the removed section rather than invented. Nothing here claims
+       anything is included.
+       ==================================================================== -->
+  <div class="browse" id="howto" hidden>
+    <div class="browse__sheet" role="dialog" aria-modal="true" aria-labelledby="howtoTitle" tabindex="-1">
+      <div class="browse__head">
+        <div>
+          <p class="browse__eyebrow i18n" data-tr="Nasıl çalışır" data-en="How it works">Nasıl çalışır</p>
+          <h2 class="browse__title" id="howtoTitle"><span class="i18n" data-tr="Üç adım, tek sürpriz." data-en="Three steps, one surprise.">Üç adım, tek sürpriz.</span></h2>
+        </div>
+        <button type="button" class="browse__close" id="howtoClose" aria-label="Kapat" data-i18n-attr="aria-label" data-tr-aria-label="Kapat" data-en-aria-label="Close">&times;</button>
+      </div>
+
+      <ol class="howto-steps">
+        <li class="howto-step">
+          <span class="howto-step__n">01</span>
+          <h3 class="howto-step__t i18n" data-tr="Destinasyonunu Seç" data-en="Choose your destination">Destinasyonunu Seç</h3>
+          <p class="howto-step__p i18n" data-tr="Nereye gitmek istediğini söyle." data-en="Tell us where you want to travel.">Nereye gitmek istediğini söyle.</p>
+        </li>
+        <li class="howto-step">
+          <span class="howto-step__n">02</span>
+          <h3 class="howto-step__t i18n" data-tr="Yolculuğunu Birlikte Planlayalım" data-en="Let's plan your journey together">Yolculuğunu Birlikte Planlayalım</h3>
+          <p class="howto-step__p i18n" data-tr="Tarihlerini, tercihlerini, ilgi alanlarını ve bütçeni paylaş." data-en="Share your dates, preferences, interests and budget.">Tarihlerini, tercihlerini, ilgi alanlarını ve bütçeni paylaş.</p>
+        </li>
+        <li class="howto-step">
+          <span class="howto-step__n">03</span>
+          <h3 class="howto-step__t i18n" data-tr="Sürprizleri Keşfet" data-en="Discover the surprises">Sürprizleri Keşfet</h3>
+          <p class="howto-step__p i18n" data-tr="Günlük deneyimlerin bir kısmı, zamanı gelene kadar sürpriz kalsın." data-en="Some daily experiences stay undisclosed until the moment is right.">Günlük deneyimlerin bir kısmı, zamanı gelene kadar sürpriz kalsın.</p>
+        </li>
+      </ol>
+
+      <p class="howto-lede i18n" data-tr="Sürpriz, körlemesine demek değil." data-en="A surprise is not the same as booking blind.">Sürpriz, körlemesine demek değil.</p>
+
+      <div class="howto-cols">
+        <div>
+          <p class="howto-sub i18n" data-tr="Rezervasyondan önce her zaman bilirsin" data-en="You always know before booking">Rezervasyondan önce her zaman bilirsin</p>
+          <ul class="howto-known">
+            <li class="i18n" data-tr="Destinasyon ve süre" data-en="Destination and duration">Destinasyon ve süre</li>
+            <li class="i18n" data-tr="Konaklama ve ulaşım düzeni" data-en="Accommodation and transport">Konaklama ve ulaşım düzeni</li>
+            <li class="i18n" data-tr="Dahil olanlar ve olmayanlar" data-en="What is included and excluded">Dahil olanlar ve olmayanlar</li>
+            <li class="i18n" data-tr="Tempo ve fiziksel zorluk" data-en="Pace and physical difficulty">Tempo ve fiziksel zorluk</li>
+            <li class="i18n" data-tr="Fiyat ve rezervasyon koşulları" data-en="Price and booking conditions">Fiyat ve rezervasyon koşulları</li>
+          </ul>
+        </div>
+        <div>
+          <p class="howto-sub i18n" data-tr="Karşına çıkabilecekler" data-en="What you may run into">Karşına çıkabilecekler</p>
+          <ul class="howto-tags">
+            <li class="i18n" data-tr="Yerel kültür" data-en="Local culture">Yerel kültür</li>
+            <li class="i18n" data-tr="Yemek" data-en="Food">Yemek</li>
+            <li class="i18n" data-tr="Doğa" data-en="Nature">Doğa</li>
+            <li class="i18n" data-tr="Açık hava" data-en="Outdoors">Açık hava</li>
+            <li class="i18n" data-tr="Saklı yerler" data-en="Hidden places">Saklı yerler</li>
+            <li class="i18n" data-tr="Yeni insanlar" data-en="New people">Yeni insanlar</li>
+            <li class="i18n" data-tr="Boş zaman" data-en="Free time">Boş zaman</li>
+          </ul>
+          <p class="howto-fine i18n" data-tr="Hangilerinin, hangi sırayla geleceği önceden paylaşılmaz." data-en="Which ones, and in what order, is not shared in advance.">Hangilerinin, hangi sırayla geleceği önceden paylaşılmaz.</p>
+        </div>
+      </div>
+
+      <p class="browse__foot i18n" data-tr="Sürpriz günlük programla ilgilidir — rezervasyon bilgilerinle değil." data-en="The surprise concerns the daily programme — never your booking information.">Sürpriz günlük programla ilgilidir — rezervasyon bilgilerinle değil.</p>
     </div>
   </div>
 
@@ -9269,39 +9553,17 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         // commit puts it under the countries. Nothing waits, nothing blocks,
         // and a slow link gets the map at exactly the speed it did before.
         // The per-country close-up tiles stay off in this mode, as before.
-        if (ILLUSTRATED) {
-          terrainMapReady = Promise.resolve();
-          document.addEventListener("gezeceyik-map-ready", function once() {
-            document.removeEventListener("gezeceyik-map-ready", once);
-            if (terrainImg) return;
-            const img = new Image();
-            img.decoding = "async";
-            img.onload = function () {
-              terrainImg = img;
-              buildTerrainMips(img);
-              document.documentElement.classList.add("terrain-ready");
-              applyView(window.innerWidth, window.innerHeight);
-            };
-            img.src = TERRAIN_MAP_URL;
-          });
-          return terrainMapReady;
-        }
-        terrainMapReady = new Promise(function (resolve) {
-          if (terrainImg) {
-            resolve();
-            return;
-          }
-          const tile = new Image();
-          tile.onload = function () { tileImg = tile; TILE.img = tile; buildTileSource(tile, TILE.tone, TILE); };
-          tile.src = TILE.url;
+        terrainMapReady = Promise.resolve();
+        document.addEventListener("gezeceyik-map-ready", function once() {
+          document.removeEventListener("gezeceyik-map-ready", once);
+          if (terrainImg) return;
           const img = new Image();
+          img.decoding = "async";
           img.onload = function () {
             terrainImg = img;
             buildTerrainMips(img);
-            resolve();
-          };
-          img.onerror = function () {
-            resolve();
+            document.documentElement.classList.add("terrain-ready");
+            applyView(window.innerWidth, window.innerHeight);
           };
           img.src = TERRAIN_MAP_URL;
         });
@@ -9326,12 +9588,16 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       // feComponentTransfer is the only thing that applies a per-channel
       // slope/intercept on a canvas, and doing it here means every later draw
       // is a plain drawImage.
-      // In the illustrated style the land is the vector fill, so none of the
+      // This claim used to read "in the illustrated style none of the
       // photographic pipeline runs: no world texture decode, no mips, no
-      // close-up JPG, no tone pass. The code stays -- the style is a switch,
-      // not a deletion -- and everything downstream (camera, icons, labels,
-      // route, dioramas) is identical either way.
-      const ILLUSTRATED = document.documentElement.classList.contains("map-illustrated");
+      // close-up JPG, no tone pass". That stopped being true in two steps
+      // and the comment was never updated, which is most of why the file
+      // kept reading as if a second, photographic map were hiding in it.
+      // What actually runs: the land IS the vector fill, AND the 941kB
+      // world raster is decoded and mipped underneath it, AND each visited
+      // country's close-up JPG is fetched and tone-fitted and blended over
+      // that by tileBlend(). One renderer, two raster levels, vector land
+      // on top -- not two maps.
       function buildTileSource(img, tone, into) {
         // Was disabled in the illustrated style because that style had no
         // raster at all. Now that the world IS a raster, the close-up is what
@@ -9461,7 +9727,25 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
 
       // 0 while the close-up is irrelevant, 1 once it has taken over.
       function tileBlend(z) {
-        const u = (z - TILE_IN) / (TILE_FULL - TILE_IN);
+        // The ramp has to FINISH before the camera lands, and the countries
+        // land at very different depths: the Netherlands at z 26.6, Thailand
+        // at 8, China at 5.3. Against the old fixed TILE_IN..TILE_FULL window
+        // of 3..7, China never arrived -- its RESTING view sat at blend 0.61,
+        // a permanent 61/39 composite of the close-up and the world texture
+        // magnified well past its own resolution. Two map artworks on screen
+        // at once, for as long as the reader stayed in China: the "old map
+        // mixing with the current one" this kept being reported as. Thailand
+        // and the Netherlands both land above 7, which is why it looked right
+        // everywhere anyone thought to check.
+        // Scaling the window to the country's own landing zoom keeps the swap
+        // inside the fast part of the shot, where travel blur hides it, and
+        // guarantees it is complete on arrival for any country -- including
+        // one added later that lands shallower than China.
+        const C = TILE && COUNTRIES[TILE.key];
+        const land = (C && (C.zoomFit || C.zoom)) || TILE_FULL;
+        const full = Math.min(TILE_FULL, land * 0.72);
+        const into = Math.min(TILE_IN, full * 0.55);
+        const u = (z - into) / (full - into);
         const t = u <= 0 ? 0 : u >= 1 ? 1 : u;
         return t * t * (3 - 2 * t);
       }
@@ -11095,21 +11379,14 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
           // There, nothing is re-projected mid-flight: the whole map moves as
           // one under the same transform and the settle commit puts every
           // path back on the projection at the end.
-          if (ILLUSTRATED) {
-            // The illustrated map IS these paths. Leaving them to the camera's
-            // CSS transform means the browser rasterises the layer once and
-            // scales that bitmap: measured at 177 path writes against 89
-            // transform writes over one flight, i.e. 88 frames of an 8x
-            // upscaled raster, which is the pixelation during the zoom and the
-            // snap back to sharp at the end. Re-project what is on screen
-            // instead -- vector all the way, at every commit.
-            refreshVisibleCountryPaths();
-          } else if (thailandPathEl && thailandFeature) {
-            // With the satellite terrain the paths are transparent; only the
-            // destination's ink coast is visible and has to track the redraw.
-            thailandPathEl.setAttribute("d", path(thailandFeature) || "");
-            pathsStale = true;
-          }
+          // The illustrated map IS these paths. Leaving them to the camera's
+          // CSS transform means the browser rasterises the layer once and
+          // scales that bitmap: measured at 177 path writes against 89
+          // transform writes over one flight, i.e. 88 frames of an 8x
+          // upscaled raster, which is the pixelation during the zoom and the
+          // snap back to sharp at the end. Re-project what is on screen
+          // instead -- vector all the way, at every commit.
+          refreshVisibleCountryPaths();
         } else {
           // Parked: the picture has to be final and sharp, but only what is
           // on screen has to be final and sharp IN THIS FRAME.
@@ -11120,7 +11397,13 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
           scheduleIdleRefresh();
         }
         sizeSpotlight(W, H);
+        // ?debug=perf only. The commit record is pushed by
+        // refreshVisibleCountryPaths above; the terrain raster is redrawn
+        // after it and was the one stage never timed, so it is appended to
+        // the same entry here.
+        var _tp = window.__gezPerf, _t0 = _tp ? performance.now() : 0;
         renderTerrainCanvas(w, h, b.bx, b.by, quick);
+        if (_tp && _tp.length) _tp[_tp.length - 1].terrain = +(performance.now() - _t0).toFixed(1);
         clearHover();
         // first frame drawn: reveal the world (see #world-map-cam.is-drawn)
         if (mapSvg.parentNode && !mapSvg.parentNode.classList.contains("is-drawn")) {
@@ -12681,7 +12964,37 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       // whole world is on screen, so a commit is at its most expensive and
       // buys nothing. Commit on DRIFT instead, with a floor so it cannot
       // storm and a ceiling so a slow pan still refreshes.
-      const REDRAW_MS = 120;     // real redraw at most this often *while* moving
+      // Real redraw at most this often *while* moving. This single number
+      // sets how much main-thread work a flight costs: each commit
+      // re-projects the countries and the destination's detail layer, which
+      // measured 54ms + 30ms of a 91ms commit on the Thailand leg, so the
+      // flight's total blocking is roughly (duration / REDRAW_MS) x 91ms.
+      // Raising it buys smoothness and spends sharpness: between commits the
+      // map rides the camera's CSS transform, i.e. a rasterised layer being
+      // scaled, so a longer gap means a larger upscale before it snaps back.
+      // ?redraw=<ms> overrides it for measurement only; nothing reads it
+      // otherwise and the default is unchanged.
+      // 120 -> 200 (2026-12-02), measured at dpr 2 on the Thailand leg:
+      //
+      //   redraw  commits  frames >33ms   lost     p95
+      //     120      9          11       1199ms   22.8ms
+      //     200      7           9        822ms   19.2ms
+      //     280      5           7        653ms   19.1ms
+      //
+      // and the sharpness it was protecting, as mean |Laplacian| over the
+      // map mid-flight: 8.116 / 8.083 / 8.024 -- 0.4% at 200, 1.1% at 280.
+      // Far less than the upscale maths predicts, because applyTravelBlur
+      // already softens the frames BETWEEN commits: the extra scaling lands
+      // on pixels that are deliberately blurred, so the sharpness this knob
+      // was defending is mostly not there during motion. 200 takes a third
+      // off the lost time for four tenths of a percent; 280 is measured and
+      // available if more is wanted. Single capture per setting, so treat
+      // the sharpness figures as one sample each.
+      // ?redraw=<ms> overrides for measurement only.
+      const REDRAW_MS = (function () {
+        var m = /[?&]redraw=(\d+)/.exec(location.search);
+        return m ? Math.max(60, Math.min(600, +m[1])) : 200;
+      })();
       const SETTLE_MS = 110;     // …and one final exact redraw once it stops
 
       const clamp01 = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; };
@@ -14142,9 +14455,10 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         // travels to contact. One expression, so everything derived from it
         // reverses for free.
         const camView = camViewOf(camP);
+        const camGeo = camGeoOf(camP);
         applyPageScroll(contactFrac(camP), !!shot);
 
-        const want = viewFor(camView);
+        const want = viewFor(camGeo);
         lastWant = want;              // read-only, for __gezNav.view
         const base = want;
 
@@ -14185,9 +14499,9 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         //   dim   the world darkens from 32% of the travel, full by 87%
         //   boost Thailand's own terrain brightens from 50%, full by 95%
         //   lift  the coastline draws in alongside the boost
-        const dim = smooth(clamp01((camView - 0.32) / 0.55));
-        const lift = smooth(clamp01((camView - 0.5) / 0.45));
-        document.body.classList.toggle("th-deep", camView > 0.32);
+        const dim = smooth(clamp01((camGeo - 0.32) / 0.55));
+        const lift = smooth(clamp01((camGeo - 0.5) / 0.45));
+        document.body.classList.toggle("th-deep", camGeo > 0.32);
         // These three are set on the MAP LAYER, not on <body>. They are
         // inherited custom properties that change every frame, and setting an
         // inherited property on body invalidates style for every one of its
@@ -14200,8 +14514,10 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         // How deep into the country view the camera is, 0..1, for the
         // geographic detail layers to fade in against. The map reads this; it
         // never writes to the camera.
-        setVar("--geo", camView.toFixed(3));
-        setVar("--mag", (want && want.z > 0 ? want.z : 1).toFixed(2));
+        setVar("--geo", camGeo.toFixed(3));
+        // How far the camera has magnified the map, 1 at the world view.
+        const mag = want && want.z > 0 ? want.z : 1;
+        setVar("--mag", mag.toFixed(2));
         setVar("--th-dim", dim.toFixed(3));
         setVar("--th-boost", lift.toFixed(3));
         setVar("--th-lift", lift.toFixed(3));
@@ -14209,7 +14525,27 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         if (!gfxLandmarksEl) gfxLandmarksEl = document.querySelector("svg.gfx-landmarks");
         if (!flightSvg) flightSvg = document.getElementById("flight-path-svg");
         const bt = baseTransform(want);
-        const overlayFade = 1 - smooth(clamp01((camView - 0.08) / 0.22));
+        // THE WORLD VIEW'S DECORATION, LEFT ON AND MAGNIFIED.
+        // These two layers belong to the world view: .gfx-landmarks draws the
+        // illustrated landmarks, #flight-path-svg names the 25 world cities.
+        // Both ride the camera transform, so the camera SCALES them -- and
+        // this fade used to run on camGeo, the camera's linear progress,
+        // 0.08 -> 0.30. The zoom is front-loaded, so linear progress is
+        // nowhere near linear in scale. Measured on the Netherlands flight,
+        // camGeo 0.08 is already z 4.8 and camGeo 0.30 is z 13: the fade had
+        // not even STARTED before these were blown up 5x, and still painted
+        // at 0.4 opacity at z 10. "Marakes" rendered 289x58px against its
+        // 102x12 native size, and the Marrakesh landmark scene at 7.7x, both
+        // sitting in the BOTTOM-LEFT while the camera was already over
+        // Europe. That is the "old map" that showed up down there -- not a
+        // stale canvas, not a second renderer, just this decoration scaled up
+        // and left on. Thailand did the same with Lagos and Nairobi.
+        // So fade on the magnification these layers actually suffer. want.z
+        // is the same number --mag is set from, so the ramp is in the unit
+        // that causes the artefact: gone by 2x, while they still look like
+        // themselves. Still a pure function of the view, so it unwinds by
+        // itself on the way back out, exactly as before.
+        const overlayFade = 1 - smooth(clamp01(mag - 1));
         // Once these are hidden they stay hidden for the rest of the flight;
         // re-transforming them every frame only dirties two more subtrees.
         const overlayHidden = overlayFade < 0.01;
@@ -14222,7 +14558,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
           el.style.visibility = overlayFade < 0.01 ? "hidden" : "visible";
         });
 
-        document.body.classList.toggle("th-zooming", camView > 0.02);
+        document.body.classList.toggle("th-zooming", camGeo > 0.02);
         // The destination panel belongs to the opening frame, the way the
         // scroll cue did: it is for choosing where to go, and once the camera
         // has left the world view -- into a country or down to contact --
@@ -14334,7 +14670,18 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         // is about to need this". At load every country is prepared, and that
         // is the deferred case; a country actually being entered is not.
         if (api && api.loadDetail) api.loadDetail(key, !!eager);
-        if (api && api.preloadTile && C.closeup) api.preloadTile(C.iso);
+        // The close-up is by far the heaviest thing a country owns: the three
+        // of them are 4.5 MB of a 7.2 MB desktop first load, and prepareAll
+        // pulled all three before the reader had shown interest in any one.
+        // loadDetail already read `eager` as "the camera needs this now"; the
+        // tile never did, so it ignored the distinction and fetched for every
+        // country at load. Gating it on the same flag is the whole change.
+        // What makes that safe is already here: pointing at a destination row
+        // calls prefetchCountry a few hundred ms before the click, and a leg
+        // that still starts cold calls preloadTile itself (see destIso,
+        // `if (!t.src)`), where a tile that has not arrived yet reads as
+        // blend 0 -- the world texture, not a hole.
+        if (eager && api && api.preloadTile && C.closeup) api.preloadTile(C.iso);
       }
       // A detail file replaces its country's geometry with a finer tier of
       // the same country, which moves its projected bbox -- so the framing
@@ -14847,6 +15194,19 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         if (!countryEntered) return 0;
         return p <= 1 ? clamp01(p) : clamp01(2 - p);
       }
+      // The camera's own progress, which does NOT fold back. camViewOf runs
+      // 0 -> 1 -> 0 so that everything derived from it unwinds by itself; that
+      // is right for the route and the tour panel, which have to clear the
+      // contact section, but it also flew the map back out to the full world
+      // view on the way down. The reader had picked a country and then watched
+      // the homepage reassemble itself behind the contact form -- the "old
+      // design showing through" this was reported as. The country the reader
+      // chose stays framed instead: out to it, and held there for the whole
+      // contact leg. Still exactly reversible, because holding is symmetric.
+      function camGeoOf(p) {
+        if (!countryEntered) return 0;
+        return p <= 1 ? clamp01(p) : 1;
+      }
       // The share of the contact leg the page has travelled, 0..1.
       function contactFrac(p) {
         return countryEntered ? clamp01(p - 1) : clamp01(p / 2);
@@ -15012,7 +15372,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         if (dormant()) return;
         prepareAll();          // both countries: the viewport moved
         measureContact();
-        if (geo) commitView(viewFor(camViewOf(camP)), "force");
+        if (geo) commitView(viewFor(camGeoOf(camP)), "force");
         applyPageScroll(contactFrac(camP), true);
         render(true);
       }
@@ -21104,8 +21464,8 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     }
 
     function isFlightLayoverLeg(leg) {
-      const tr = (leg.titleTr || "").toLowerCase();
-      const en = (leg.titleEn || "").toLowerCase();
+      const tr = (leg.titleTr || "").toLocaleLowerCase("tr");
+      const en = (leg.titleEn || "").toLocaleLowerCase("tr");
       return (
         tr.indexOf("aktarma") >= 0 ||
         en.indexOf("layover") >= 0 ||
@@ -21114,7 +21474,7 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     }
 
     function isFlightDomesticLeg(leg) {
-      const r = (leg.route || "").toLowerCase();
+      const r = (leg.route || "").toLocaleLowerCase("tr");
       return (
         /phuket.*bangkok|bangkok.*phuket|iç hat|domestic|pattaya/.test(r) ||
         /fd3014/.test(r)
@@ -21122,8 +21482,8 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     }
 
     function isFlightInfoLeg(leg) {
-      const tr = (leg.titleTr || "").toLowerCase();
-      const en = (leg.titleEn || "").toLowerCase();
+      const tr = (leg.titleTr || "").toLocaleLowerCase("tr");
+      const en = (leg.titleEn || "").toLocaleLowerCase("tr");
       return tr.indexOf("bilgisi") >= 0 || en.indexOf("info") >= 0;
     }
 
@@ -22019,15 +22379,37 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       `;
     }
 
+    /* Folding for the nationality search, because plain lowercasing gets this
+       wrong in Turkish in two opposite directions at once.
+         - "Italya".toLowerCase() is fine, but "Italya" is not how the list
+           spells it: 8 of the 119 countries start with dotted capital I --
+           Italya, Ispanya, Isvicre, Isvec, Iran, Irlanda, Israil, Izlanda in
+           their folded form. Bare .toLowerCase() turns that letter into
+           "i" + U+0307 COMBINING DOT ABOVE, so a user typing a plain "i"
+           matched none of them.
+         - The obvious fix, .toLocaleLowerCase("tr"), repairs those eight and
+           breaks a ninth: Turkish lowercases ASCII "I" to dotless "i", so the
+           list's "Irak" becomes "irak" with a dotless i and stops matching a
+           query typed with the ordinary one.
+       Neither casing rule can satisfy both, so the i-family is collapsed to a
+       single plain "i" on both sides instead. The NFD pass then drops the
+       remaining Turkish diacritics, which is what lets "isvec" find "Isvec" --
+       nobody reaches for the Turkish keys mid-search. */
+    const foldTr = (s) => (s || "")
+      .replace(/[\u0130I\u0131i]/g, "i")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+
     function renderNatDropdown(query) {
       const list = document.getElementById('nat-list');
-      const q = (query || '').trim().toLowerCase();
+      const q = foldTr((query || '').trim());
       const lbl = natLabels();
       const items = NATIONALITIES
         .filter((n) => {
           if (!q) return true;
-          const a = n.tr.toLowerCase();
-          const b = n.en.toLowerCase();
+          const a = foldTr(n.tr);
+          const b = foldTr(n.en);
           return a.startsWith(q) || b.startsWith(q) || a.includes(q) || b.includes(q);
         })
         .sort((a, b) => natName(a).localeCompare(natName(b)))
@@ -23567,6 +23949,35 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       // Replace native cursor with plane
       document.body.classList.add('cursor-plane-active');
 
+      // IS THE POINTER ON THE MAP?
+      // Every layer of the map is pointer-events:none, so the element under
+      // the pointer over open ocean, over a country and over a label is
+      // always .page-layer. Anything else under the pointer is chrome. That
+      // makes this a positive test rather than a list of exceptions, so a
+      // panel added later cannot silently inherit the plane.
+      var planeOn = false;
+      function sheetOpen() {
+        var b = document.body.classList;
+        return b.contains('planner-open') || b.contains('modal-open') ||
+               b.contains('departure-open') || b.contains('day-modal-open') ||
+               b.contains('view-tour') ||
+               !!document.querySelector('.browse:not([hidden])');
+      }
+      function overMap(t) {
+        if (!t || sheetOpen()) return false;
+        if (t === document.body || t === document.documentElement) return true;
+        if (!t.closest) return false;
+        if (t.closest('#world-map-bg')) return true;
+        // Chrome wins even when it sits inside .page-layer.
+        if (t.closest('header, footer, .browse, .planner, #tour-full, .landing, .chat-widget, #dest-panel, .hero-intro, .pkg-card')) return false;
+        return !!t.closest('.page-layer');
+      }
+      function setPlaneOn(on) {
+        if (on === planeOn) return;              // one class write per change
+        planeOn = on;
+        document.body.classList.toggle('plane-on', on);
+      }
+
       let mouseX = window.innerWidth / 2;
       let mouseY = window.innerHeight / 2;
       let lastMouseX = mouseX;
@@ -23581,10 +23992,23 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       let targetAngle  = 0;
       let mouseVisible = false;
 
+      // overMap() measured at 12us per call, 6.5us of which is the
+      // document.querySelector inside sheetOpen(), and it ran on every pointer
+      // sample. Its answer can only change when the element under the pointer
+      // changes or a sheet opens/closes -- and every sheet writes a body class
+      // when it does. Two comparisons replace the walk: 180x cheaper here, and
+      // it leaves no DOM query in a pointer handler to force a style
+      // recalculation while the camera is mid-flight.
+      let planeTarget = null, planeBodyCls = '';
       document.addEventListener('mousemove', (e) => {
         mouseX = e.clientX;
         mouseY = e.clientY;
 
+        if (e.target !== planeTarget || document.body.className !== planeBodyCls) {
+          planeTarget = e.target;
+          planeBodyCls = document.body.className;
+          setPlaneOn(overMap(e.target));
+        }
         if (!mouseVisible) {
           cursorPlane.classList.add('visible');
           mouseVisible = true;
@@ -23602,11 +24026,13 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
         lastMouseX = mouseX;
         lastMouseY = mouseY;
         wakePlane();
-      });
+      }, { passive: true });                     // never calls preventDefault
 
       document.addEventListener('mouseleave', () => {
         cursorPlane.classList.remove('visible');
         mouseVisible = false;
+        setPlaneOn(false);                       // and the native cursor back
+        planeTarget = null;                      // force a re-test on re-entry
       });
       document.addEventListener('mouseenter', () => {
         cursorPlane.classList.add('visible');
@@ -23882,7 +24308,11 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
       text-shadow: 0 0 3px rgba(14, 11, 7, 0.78), 0 2px 10px rgba(14, 11, 7, 0.92);
     }
     .hero-intro__lede {
-      margin: 1.05rem 0 0; font-size: 0.95rem; line-height: 1.6; color: #f2e7d2; max-width: 34ch;
+      /* 34ch set the brief's three-sentence supporting line in four lines and
+         pushed the CTA down; 46ch sets it in three and is still well inside
+         the 45-75ch the eye tracks comfortably, so it reads faster AND takes
+         less of the opening frame. */
+      margin: 1.05rem 0 0; font-size: 0.95rem; line-height: 1.6; color: #f2e7d2; max-width: 46ch;
       font-weight: 500;
       text-shadow: 0 0 2px rgba(14, 11, 7, 0.85), 0 1px 4px rgba(14, 11, 7, 0.9);
     }
@@ -23937,6 +24367,59 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     @media (min-width: 1000px) { .browse__grid { grid-template-columns: repeat(3, 1fr); } }
     .browse__foot { margin: clamp(18px, 2.4vw, 28px) 0 0; font-size: 0.82rem; color: #55686c; }
 
+
+    /* ---- "How it works" panel contents (shell comes from .browse) ---- */
+    .howto-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(18px, 2.6vw, 34px); }
+    @media (min-width: 760px) { .howto-steps { grid-template-columns: repeat(3, 1fr); } }
+    .howto-step { border-top: 1px solid rgba(23, 20, 15, 0.16); padding-top: 0.9rem; }
+    .howto-step__n { font-family: "Libre Baskerville", Georgia, serif; font-size: 0.8rem; letter-spacing: 0.1em; color: var(--terracotta-ink, #a8452a); }
+    .howto-step__t { margin: 0.55rem 0 0.45rem; font-family: "Libre Baskerville", Georgia, serif; font-weight: 400; font-size: clamp(1.02rem, 1.6vw, 1.22rem); color: #1a2f33; }
+    .howto-step__p { margin: 0; font-size: 0.92rem; line-height: 1.6; color: #44575b; }
+    .howto-lede { margin: clamp(26px, 3.4vw, 40px) 0 0; font-family: "Libre Baskerville", Georgia, serif; font-weight: 400; font-size: clamp(1.05rem, 1.8vw, 1.3rem); color: #1a2f33; }
+    .howto-cols { display: grid; gap: clamp(20px, 3vw, 44px); margin-top: clamp(16px, 2vw, 24px); }
+    @media (min-width: 760px) { .howto-cols { grid-template-columns: 1fr 1fr; } }
+    .howto-sub { margin: 0 0 0.8rem; font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase; color: #55686c; }
+    .howto-known { list-style: none; margin: 0; padding: 0; }
+    .howto-known li { position: relative; padding: 0.55rem 0 0.55rem 1.25rem; border-bottom: 1px solid rgba(23, 20, 15, 0.12); font-size: 0.92rem; color: #33444a; }
+    .howto-known li::before { content: "\00b7"; position: absolute; left: 0.35rem; color: var(--terracotta-ink, #a8452a); font-weight: 700; }
+    .howto-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.45rem; }
+    .howto-tags li { font-size: 0.78rem; padding: 0.38rem 0.7rem; border: 1px solid rgba(23, 20, 15, 0.2); color: #33444a; }
+    .howto-fine { margin: 0.9rem 0 0; font-size: 0.8rem; color: #55686c; }
+
+    /* The second action under the hero CTA. The brief is explicit that there
+       must not be two competing primary buttons, so this is a text link:
+       same column, same rhythm, visibly quieter. pointer-events because
+       .hero-intro itself is none so it never steals a map click. */
+    .hero-intro__how {
+      pointer-events: auto;
+      /* block, not inline-block: the CTA is inline-flex, so an inline link
+         after it shares that line and sits 13px below the button's cap --
+         misaligned rather than deliberate. The hero is documented as one
+         column in reading order (label, headline, sentence, action), so the
+         second action takes its own line. fit-content keeps the underline
+         to the words. */
+      display: block; width: fit-content; margin-top: 0.95rem;
+      appearance: none; background: none; border: 0; padding: 0.2rem 0; cursor: pointer;
+      font-family: inherit; font-size: 0.8rem; letter-spacing: 0.04em;
+      color: #e9dcc5; text-decoration: underline; text-underline-offset: 4px;
+      text-decoration-color: rgba(233, 220, 197, 0.45);
+      text-shadow: 0 0 2px rgba(14, 11, 7, 0.85), 0 1px 4px rgba(14, 11, 7, 0.9);
+      transition: color 0.25s ease, text-decoration-color 0.25s ease;
+    }
+    .hero-intro__how:hover, .hero-intro__how:focus-visible { color: #fff5e6; text-decoration-color: #fff5e6; }
+
+    /* Mobile's entry to the same sheet. Dark ink on the card page's paper,
+       and a 44px tap target, which the hero's link does not need because it
+       is never shown on a touch tier. */
+    .landing__how {
+      display: none;
+      appearance: none; background: none; border: 0; cursor: pointer;
+      margin: 0.75rem 0 0; padding: 0.6rem 0; min-height: 44px;
+      font-family: inherit; font-size: 0.92rem; letter-spacing: 0.02em;
+      color: var(--terracotta-ink, #a8452a);
+      text-decoration: underline; text-underline-offset: 4px;
+    }
+    html.gz-simple .landing__how { display: inline-block; }
     .bcard { display: flex; flex-direction: column; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; border-top: 1px solid rgba(23,20,15,0.16); padding-top: 0.9rem; }
     /* A dormant country is still information, so it is not greyed out. The
        browser fades disabled buttons by default, which turned "Tayland" and
@@ -23959,7 +24442,13 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
     .bcard__badge--live { background: var(--terracotta-ink, #a8452a); color: #fff; }
     .bcard__name { margin: 0; font-family: "Libre Baskerville", Georgia, serif; font-weight: 400; font-size: clamp(1.15rem, 1.7vw, 1.45rem); }
     .bcard__note { margin: 0.45rem 0 0; font-size: 0.88rem; line-height: 1.55; color: #44575b; }
-    .bcard__go { margin-top: 0.8rem; font-size: 0.7rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--terracotta-ink, #a8452a); }
+    /* The link sits at the foot of the card, not wherever the note happens
+       to end. The three destination cards carry notes of one and two lines,
+       so following the note put "ÜLKEYE GİR →" 21px higher on China than on
+       its neighbours -- three cards in one row with three different baselines
+       for the same action. `auto` takes the slack above it; the padding keeps
+       the gap honest when a note runs long enough to leave none. */
+    .bcard__go { margin-top: auto; padding-top: 0.8rem; font-size: 0.7rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--terracotta-ink, #a8452a); }
     .bcard[disabled] .bcard__go { color: #6f675a; }
     body.browse-open { overflow: hidden; }
   
@@ -24052,6 +24541,85 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
 
       window.__gezIdle = { park: park, wake: wake, state: function () { return parked ? "still" : "awake"; } };
       wake();
+    })();
+
+    /* ------------------------------------------------------------------
+       DATE FLOORS, RECOMPUTED RATHER THAN FIXED AT LOAD
+
+       Both date pickers took their `min` once, inside an init that runs on
+       first paint: the curated builder from now + 14 days, the private-trip
+       pair from today. A tab left open overnight -- or for the few days this
+       was reported after -- kept the floor it was born with, so the picker
+       went on offering dates that were no longer bookable, and a date chosen
+       before the drift stayed selected after it.
+
+       Two separate faults, both fixed here:
+
+         - The floor is recomputed on visibilitychange, on window focus and
+           on focusing a picker, which between them cover waking a laptop,
+           coming back to the tab, and simply clicking the field. There is no
+           timer: nothing needs to be right while nobody is looking, only by
+           the moment someone next touches it.
+
+         - The day is read in LOCAL time. toISOString() is UTC, so for a
+           reader at UTC+3 any time past 21:00 local still resolved to the
+           previous UTC day and handed out a floor a day early.
+
+       A value that has fallen below its floor is cleared and a change event
+       dispatched, so PLAN and the notes update through the handlers that
+       already own them rather than this function reaching into their state.
+       ------------------------------------------------------------------ */
+    (function () {
+      function isoLocalDay(d) {
+        return [d.getFullYear(),
+                String(d.getMonth() + 1).padStart(2, "0"),
+                String(d.getDate()).padStart(2, "0")].join("-");
+      }
+      function clearIfStale(el, floor) {
+        if (!el || !el.value || el.value >= floor) return;
+        el.value = "";
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      function refreshDateFloors() {
+        var soon = new Date();
+        soon.setDate(soon.getDate() + 14);
+        var curatedFloor = isoLocalDay(soon);
+        var s = document.getElementById("tripStartDate");
+        var e = document.getElementById("tripEndDate");
+        if (s && e) {
+          s.min = curatedFloor;
+          // Clear first, THEN derive the end floor. The other order looks
+          // equivalent and is not: a start date that has gone stale is still
+          // truthy at that point, so the end field would keep the floor it
+          // was carrying while the start it depended on was being thrown
+          // away -- which is exactly the drift this whole function exists to
+          // remove, reintroduced one line further down.
+          clearIfStale(s, curatedFloor);
+          clearIfStale(e, curatedFloor);
+          // The end field follows a chosen start, and falls back to the floor
+          // only while no start is set.
+          if (!s.value) e.min = curatedFloor;
+        }
+        var cs = document.getElementById("customDateStart");
+        var ce = document.getElementById("customDateEnd");
+        if (cs && ce) {
+          var today = isoLocalDay(new Date());
+          cs.min = today;
+          clearIfStale(cs, today);
+          clearIfStale(ce, today);
+        }
+      }
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) refreshDateFloors();
+      });
+      window.addEventListener("focus", refreshDateFloors);
+      ["tripStartDate", "tripEndDate", "customDateStart", "customDateEnd"]
+        .forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.addEventListener("focus", refreshDateFloors, { passive: true });
+        });
+      refreshDateFloors();
+      window.__gezDateFloors = refreshDateFloors;   // probed in testing
     })();
   </script>
 <script>
@@ -24184,14 +24752,186 @@ html.gz-simple #contactFormSection { margin-top: clamp(28px, 6vw, 48px); }
   document.addEventListener("gezeceyik-lang", function () { if (!sheet.hidden) build(); });
 })();
 </script>
-<!-- Map engine v2, behind a flag. Inert without ?map2=1: no fetch, no module,
-     no listener, nothing. The old engine stays the default and the rollback. -->
+<!-- The "how it works" sheet. Same contract as the destination browser:
+     hidden attribute for presence, Escape and the scrim to leave, focus
+     moved in and handed back. Nothing here touches the camera or the
+     document's height. -->
 <script>
-  if (new URLSearchParams(location.search).has("map2")) {
-    var s2 = document.createElement("script");
-    s2.type = "module"; s2.src = "/map2/site-adapter.js";
-    document.head.appendChild(s2);
+(function () {
+  "use strict";
+  var sheet = document.getElementById("howto");
+  if (!sheet) return;
+  var panel = sheet.querySelector(".browse__sheet");
+  var closeBtn = document.getElementById("howtoClose");
+  var lastFocus = null;
+  var interacted = false;
+
+  function track(n, p) { try { if (window.gez && window.gez.track) window.gez.track(n, p); } catch (x) {} }
+
+  function open() {
+    if (!sheet.hidden) return;
+    lastFocus = document.activeElement;
+    sheet.hidden = false;
+    interacted = false;
+    if (panel) panel.focus();
+    track("how_it_works_view");
   }
+  function close() {
+    if (sheet.hidden) return;
+    sheet.hidden = true;
+    try { if (lastFocus && lastFocus.focus) lastFocus.focus(); } catch (x) {}
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (t.closest && t.closest("[data-open-howto]")) { open(); return; }
+    if (sheet.hidden) return;
+    if (t === sheet) { close(); return; }                 // the scrim
+    if (closeBtn && t.closest && t.closest("#howtoClose")) { close(); return; }
+    // Any other click inside the panel is engagement with the explanation.
+    if (t.closest && t.closest("#howto") && !interacted) {
+      interacted = true;
+      track("how_it_works_interaction", { kind: "click" });
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !sheet.hidden) close();
+  });
+
+  // Reading counts as engagement too: the first scroll inside the sheet.
+  if (panel) panel.addEventListener("scroll", function () {
+    if (interacted) return;
+    interacted = true;
+    track("how_it_works_interaction", { kind: "scroll" });
+  }, { passive: true });
+})();
+</script>
+
+<!-- ====================================================================
+     CONVERSION EVENTS
+     A transport, not an analytics tool. Nothing is installed and nothing is
+     sent anywhere: `gez.track` forwards to whichever provider the page
+     happens to have (gtag / plausible / dataLayer) and otherwise keeps the
+     last 200 events in memory, so the funnel can be read from the console.
+     Wire a provider and every event below starts reporting with no further
+     change here.
+
+     PERFORMANCE: three listeners for the whole funnel -- one delegated
+     click, one delegated focusin, one submit -- plus one
+     IntersectionObserver for card impressions that disconnects itself once
+     every card has been seen. No per-element handlers, nothing on scroll,
+     nothing on a frame. Every handler is wrapped: analytics must never be
+     able to break the page it measures.
+     ==================================================================== -->
+<script>
+(function () {
+  "use strict";
+  var BUF = 200;
+  var gez = (window.gez = window.gez || {});
+  gez.events = [];
+  gez.track = function (name, props) {
+    try {
+      var e = { event: name, at: Date.now() };
+      if (props) for (var k in props) if (Object.prototype.hasOwnProperty.call(props, k)) e[k] = props[k];
+      gez.events.push(e);
+      if (gez.events.length > BUF) gez.events.shift();
+      try { if (typeof window.gtag === "function") window.gtag("event", name, props || {}); } catch (x) {}
+      try { if (typeof window.plausible === "function") window.plausible(name, props ? { props: props } : undefined); } catch (x) {}
+      try { if (window.dataLayer && typeof window.dataLayer.push === "function") window.dataLayer.push(e); } catch (x) {}
+    } catch (x) {}
+  };
+
+  function closest(el, sel) { return el && el.closest ? el.closest(sel) : null; }
+
+  document.addEventListener("click", function (ev) {
+    try {
+      var t = ev.target;
+      if (closest(t, ".hero-intro__cta")) gez.track("hero_cta_click");
+      var dest = closest(t, ".dest-item[data-country]");
+      if (dest) gez.track("destination_select", { country: dest.getAttribute("data-country"), from: "map_list" });
+      var card = closest(t, ".bcard[data-go]");
+      if (card) gez.track("destination_select", { country: card.getAttribute("data-go"), from: "browse_sheet" });
+      if (closest(t, "[data-open-planner]")) gez.track("enquiry_start", { via: "planner" });
+      // The sheet builds its grid on open; pick up the new cards next frame.
+      if (closest(t, "[data-open-browse]")) requestAnimationFrame(scanCards);
+      var step = closest(t, ".planner__step, #plannerNext");
+      if (step) gez.track("enquiry_step_complete", { step: step.getAttribute("data-step") || "next" });
+    } catch (x) {}
+  }, { passive: true, capture: true });
+
+  var startedForm = false;
+  document.addEventListener("focusin", function (ev) {
+    try {
+      if (startedForm) return;
+      if (!closest(ev.target, "#contactForm")) return;
+      startedForm = true;
+      gez.track("enquiry_start", { via: "contact_form" });
+    } catch (x) {}
+  }, { passive: true, capture: true });
+
+  document.addEventListener("submit", function (ev) {
+    try { if (closest(ev.target, "#contactForm")) gez.track("enquiry_submit", { form: "contact" }); } catch (x) {}
+  }, { capture: true });
+
+  // #successMessage is shown only after sendInquiryEmail resolves, and that
+  // resolves only on `res.ok && data.ok`. Watching the element therefore
+  // reports real deliveries, never optimistic ones.
+  function watchSuccess() {
+    var el = document.getElementById("successMessage");
+    if (!el || !window.MutationObserver) return;
+    var fired = false;
+    new MutationObserver(function () {
+      try {
+        if (fired) return;
+        if (getComputedStyle(el).display === "none") return;
+        fired = true;
+        gez.track("enquiry_success", { form: "contact" });
+      } catch (x) {}
+    }).observe(el, { attributes: true, attributeFilter: ["style", "class", "hidden"] });
+  }
+
+  // ONE observer for the life of the page, rescanned when new cards appear.
+  // The browse sheet builds its grid on open, so a single scan at init saw
+  // none of those cards; and building a fresh observer per open would leak
+  // one per click. A WeakSet keeps each card counted exactly once.
+  var cardIO = null, counted = (window.WeakSet ? new WeakSet() : null);
+  function scanCards() {
+    if (!window.IntersectionObserver) return;
+    if (!cardIO) {
+      cardIO = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          try {
+            if (!en.isIntersecting) return;
+            // Geometry is not visibility. The tour cards live in #landing,
+            // which sits at opacity 0 at the world view, so intersecting
+            // alone counted five impressions nobody had seen.
+            if (en.target.checkVisibility &&
+                !en.target.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
+            if (counted && counted.has(en.target)) return;
+            if (counted) counted.add(en.target);
+            cardIO.unobserve(en.target);
+            var h = en.target.querySelector("h3");
+            var name = en.target.getAttribute("data-go") || (h ? h.textContent.trim() : "");
+            gez.track("destination_card_view", { card: name.slice(0, 40) });
+          } catch (x) {}
+        });
+      }, { threshold: 0.5 });
+    }
+    var cards = document.querySelectorAll(".landing-preview, .bcard[data-go]");
+    for (var i = 0; i < cards.length; i++) {
+      if (counted && counted.has(cards[i])) continue;
+      cardIO.observe(cards[i]);
+    }
+  }
+
+  function init() { watchSuccess(); scanCards(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
+  else init();
+
+  // how_it_works_view / how_it_works_interaction are emitted by the sheet's
+  // own script above, which is where that state lives.
+})();
 </script>
 </body>
 </html>

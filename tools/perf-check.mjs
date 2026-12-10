@@ -24,6 +24,7 @@ const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i > 0 ?
 const CYCLES = Number(arg("cycles", 6));
 const DPR = Number(arg("dpr", 2));
 const PORT = Number(arg("port", 3000));
+const REDRAW = arg("redraw", "");
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const getJSON = (port, path) => new Promise((res, rej) => {
@@ -63,11 +64,11 @@ const RES = `(() => ({ dom:document.getElementsByTagName('*').length,
 try {
   await send("Page.enable"); await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: DPR, mobile: false });
-  await send("Page.navigate", { url: `http://localhost:${PORT}/?view=map&debug=perf` });
+  await send("Page.navigate", { url: `http://localhost:${PORT}/?view=map&debug=perf` + (REDRAW ? "&redraw=" + REDRAW : "") });
   await sleep(15000);
   await evalJS(SAMPLER);
   const base = await evalJS(RES);
-  console.log(`dpr ${DPR}, ${CYCLES} cycles, budget 16.7ms\n`);
+  console.log(`dpr ${DPR}, ${CYCLES} cycles, redraw ${REDRAW || 200}ms, budget 16.7ms\n`);
   console.log("  baseline resources " + JSON.stringify(base));
 
   const fmt = (s) => s ? `p50 ${String(s.p50).padStart(5)}  p95 ${String(s.p95).padStart(6)}  max ${String(s.max).padStart(6)}  >33ms ${String(s.long).padStart(3)}  lost ${String(s.lost).padStart(5)}ms` : "n/a";
@@ -80,7 +81,7 @@ try {
     const commits = JSON.parse((await evalJS(`JSON.stringify(window.__gezPerf||[])`)) || "[]");
     if (commits.length) {
       const med = (k) => { const v = commits.map((r) => r[k] || 0).sort((a, b) => a - b); return +v[v.length >> 1].toFixed(1); };
-      console.log(`     ${commits.length} commits -- countries ${med("countries")}ms median (pathGen ${med("pathGen")}ms), detail ${med("detail")}ms`);
+      console.log(`     ${commits.length} commits -- countries ${med("countries")}ms median (pathGen ${med("pathGen")}ms), detail ${med("detail")}ms, terrain ${med("terrain")}ms, water ${med("water")}ms, lines ${med("lines")}ms`);
       console.log(`     paths drawn ${med("drawn")} median / culled ${med("culled")} median; worst commit ${Math.max(...commits.map(r=>r.countries||0)).toFixed(1)}ms at drawn ${commits.reduce((a,r)=>(r.countries||0)>(a.countries||0)?r:a).drawn}`);
     }
     await evalJS(`window.__f=[]`);
